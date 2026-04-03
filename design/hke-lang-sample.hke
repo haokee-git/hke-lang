@@ -1,0 +1,156 @@
+// 作用等同于 C++ 当中 #include，但是每个文件自动仅包含一次
+import vector     // lib/ 根目录下的文件
+import algo.sort  // lib/ 根目录下的 algo 文件夹当中的 sort 文件。也可以使用 import algo * 引入 algo 包当中的所有头文件
+import algo.greater
+
+// 类似 Kotlin 的变量和函数定义
+// var 等于不带修饰的 C++ 变量
+// val 等于 const C++ 不可变量
+// const 等于 constexpr C++ 常量
+fun main(args: Array<String>) {  // 参数可以不写
+  val a = 1, b: Int = 2  // 使用 val 定义即刻初始化的不可变量，且类型名后置于变量名
+  var c = Int()          // 默认值的变量
+
+  // if-else 语句。不支持不打括号。
+  if (a == 1) {
+    c = 1
+  } else if (b == 2) {
+    c = 2
+  } else {
+    c = 3
+  }
+
+  // 输出风格：类似 Kotlin，自带格式化，但是 $ 后方变量名必须用 {} 包裹
+  print("Answer: ${c} ")  // 注意此处不换行
+  println("ZRR")
+  println()               // 仅换行
+
+  if (c) {  // 隐式类型转换。条件表达式总是自动转化为 Bool 类型
+    println("一定输出")
+  }
+
+  println("${fib(3)}")    // 预期为 2
+
+  val zrr = 0b11 + 0xff  // 支持 2、8、16 进制字面量
+  val f = 0.1f + 0.2d    // Float 和 Double 字面量
+
+  // 低精度和高精度进行运算，会将低精度语言转换为高精度再进行运算。
+  // Bool < Int < Long
+  // Float < Double
+  // 将整数精度视为总是低于浮点数的
+
+  const kMod: Int = 1e5   // 真正的在编译期初始化的常量。经过了一次强制类型转换
+
+  // HKE 普通语句不要求使用分号，但是分号可以在一行内写入多个语句。普通 for 循环必须使用分号
+  val v = Vector<Int>()
+  for (var i = 1; i <= 10; i++) {
+    v.pushBack(i); v.pushBack(2 * i)
+  }
+  // 范围 for 循环
+  for (val i : v) {
+    print("${i} ")
+  }
+  println()
+  // 所有运算符逻辑全部按照 C++ 处理
+
+  // 从大到小排序。自动模板推断。此处 Greater 是类名
+  sort(v, Greater<>())
+  sort(v, { a, b -> a > b })  // Lambda
+
+  // 其它类型循环 while 和 do-while 也支持。还有没有循环条件的 loop 循环
+  // 本语言不支持 goto
+  // 不支持 switch 风格语句
+
+  v[-1]  // 和 C++ 设计一样，这个不会抛异常。这是重载运算符支持，风格类似 C++ (fun operator[](pos: Int) { })
+  try {
+    v.at(-1)  // 这个会抛异常
+  } catch (e: outOfRangeException) {
+    println("${e.what()}")
+  }
+}
+
+// 函数不能嵌套，但是定义顺序可以打乱。支持递归。参数是可以修饰的，默认 val，可以改为 var
+fun fib(n: Int = 0): Int {
+  if (n < 0) {
+    return 0
+  }
+  if (1 <= n && n <= 2) {
+    return 1
+  }
+  return fib(n - 1) + fib(n - 2)
+}
+
+// HKE 语言没有指针，但是有引用。有风格和 C++ 一模一样的模板
+template <class T>
+fun swap(var &a: T, var &b: T) {
+  val c = a
+  b = a 
+  a = c
+}
+
+// 类与对象
+
+// 普通类
+class A {
+  // 通过此方式声名多个 private 成员
+  private {
+    var a = 0
+    val b = 114514
+  }
+
+  // 构造函数。不加修饰成员变量默认为 public
+  A() {
+    a = 1
+  }
+
+  A(x: Int) {
+    a = x
+  }
+}  // 尾部不需要加分号
+
+// 接口
+interface Animal {
+  public fun shout()  // 仅声明。当然接口中也可以写有实际定义的成员函数
+
+  fun shoutTwice() {
+    shout(); shout()
+  }
+}
+
+class Dog impl Animal {
+  public fun shout() {
+    println("Woof!")
+  }
+}
+
+// 继承
+class Father {
+  private var a: Int  // 对于这种初始化方式，等效于 var a = Int()
+  protected var b: Int
+
+  Father(a: Int, b: Int) {
+    this.a = a; this.b = b  // 重名的情况，优先使用靠内的作用域当中的。此处必须加上 this
+  }
+
+  fun something() {
+    println("I am Father")
+  }
+}
+
+class Son extends Father {
+  Son(b: Int) {
+    // 无法使用父类的 private 变量
+    // this.a = 1
+    super(a, b);  // 父类没有默认构造函数，子类必须显式调用父类的构造函数
+    this.b = b
+    this.something()  // I am Son
+    super.something()  // 使用 super 调用父类中可能被覆盖的东西
+  }
+
+  fun something() {
+    println("I am Son")
+  }
+}
+
+// HKE 语言当中所有类型都在标准库当中以 class 定义。需要编译器特殊处理。
+// HKE 语言不允许 null
