@@ -1,0 +1,12 @@
+// HKE Lang Standard Library — I/O
+// NOTE: print and println are compiler built-ins.
+// They are directly translated to std::cout in the generated C++ code.
+
+// Print without newline, supports string interpolation
+fun print(s: String) { }
+
+// Print with newline, supports string interpolation
+fun println(s: String) { }
+
+// Print only a newline
+fun println() { }

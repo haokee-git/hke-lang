@@ -1,0 +1,34 @@
+// Example 6: Exception handling and enum
+import vector
+
+enum ErrorCode {
+  kOk = 0,
+  kNotFound,
+  kOutOfRange,
+  kInvalid
+}
+
+fun safeAt(v: Vector<Int>, index: Int): Int {
+  try {
+    return v.at(index)
+  } catch (e: outOfRangeException) {
+    println("Error: ${e.what()}")
+    return -1
+  }
+}
+
+fun main() {
+  val v = Vector<Int>()
+  for (var i = 0; i < 5; i++) {
+    v.pushBack(i * 10)
+  }
+
+  println("v[2] = ${safeAt(v, 2)}")
+  println("v[10] = ${safeAt(v, 10)}")
+
+  // Enum usage
+  val code = ErrorCode::kNotFound
+  if (code == ErrorCode::kNotFound) {
+    println("Error: not found")
+  }
+}

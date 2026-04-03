@@ -1,0 +1,78 @@
+// Example 5: Classes, interfaces, inheritance, multiple inheritance
+
+interface Printable {
+  public fun printInfo()
+
+  fun printTwice() {
+    printInfo(); printInfo()
+  }
+}
+
+interface Serializable {
+  public fun serialize(): String
+}
+
+class Animal {
+  protected var name: String
+  protected var age: Int
+
+  Animal(name: String, age: Int) {
+    this.name = name
+    this.age = age
+  }
+
+  public fun speak() {
+    println("...")
+  }
+
+  public fun getName(): String {
+    return name
+  }
+}
+
+class Dog extends Animal impl Printable, Serializable {
+  private var breed: String
+
+  Dog(name: String, age: Int, breed: String) {
+    super(name, age)
+    this.breed = breed
+  }
+
+  public fun speak() {
+    println("${name} says: Woof!")
+  }
+
+  public fun printInfo() {
+    println("Dog: ${name}, age=${age}, breed=${breed}")
+  }
+
+  public fun serialize(): String {
+    return "Dog{name=${name},age=${age},breed=${breed}}"
+  }
+}
+
+// Multiple inheritance
+class WorkingDog extends Dog impl Printable {
+  private var job: String
+
+  WorkingDog(name: String, age: Int, breed: String, job: String) {
+    super(name, age, breed)
+    this.job = job
+  }
+
+  public fun printInfo() {
+    println("WorkingDog: ${name}, job=${job}")
+  }
+}
+
+fun main() {
+  val dog = Dog("Rex", 3, "Labrador")
+  dog.speak()
+  dog.printInfo()
+  println(dog.serialize())
+
+  val wd = WorkingDog("Buddy", 4, "German Shepherd", "Police")
+  wd.speak()
+  wd.printInfo()
+  wd.printTwice()
+}

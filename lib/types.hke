@@ -1,0 +1,66 @@
+// HKE Lang Standard Library — Built-in Types
+// NOTE: These types are handled specially by the compiler.
+// The actual implementation maps directly to C++ primitive types.
+
+// Integer types
+class Int {
+  // Maps to: int (32-bit signed)
+  // Constructed as: Int() = 0, Int(x) = static_cast<int>(x)
+}
+
+class UInt {
+  // Maps to: unsigned int (32-bit unsigned)
+}
+
+class Long {
+  // Maps to: long long (64-bit signed)
+}
+
+class ULong {
+  // Maps to: unsigned long long (64-bit unsigned)
+}
+
+class Short {
+  // Maps to: short (16-bit signed)
+}
+
+class Byte {
+  // Maps to: unsigned char (8-bit unsigned)
+}
+
+// Floating-point types
+class Float {
+  // Maps to: float (32-bit IEEE 754)
+}
+
+class Double {
+  // Maps to: double (64-bit IEEE 754)
+}
+
+// Boolean
+class Bool {
+  // Maps to: bool
+}
+
+// Character
+class Char {
+  // Maps to: char
+}
+
+// String
+class String {
+  // Maps to: std::string
+  fun length(): Int { }
+  fun isEmpty(): Bool { }
+  fun contains(s: String): Bool { }
+  fun startsWith(prefix: String): Bool { }
+  fun endsWith(suffix: String): Bool { }
+  fun substring(start: Int, end: Int): String { }
+  fun toInt(): Int { }
+  fun toLong(): Long { }
+  fun toDouble(): Double { }
+  fun toUpperCase(): String { }
+  fun toLowerCase(): String { }
+  fun trim(): String { }
+  fun split(delim: String): Vector<String> { }
+}

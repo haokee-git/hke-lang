@@ -1,0 +1,15 @@
+// HKE Lang Standard Library — Greater<T> comparator
+// Maps to: std::greater<T>
+
+template <class T>
+class Greater {
+  Greater() { }
+  fun operator()(a: T, b: T): Bool { }
+}
+
+// Less<T> — default ascending comparator
+template <class T>
+class Less {
+  Less() { }
+  fun operator()(a: T, b: T): Bool { }
+}

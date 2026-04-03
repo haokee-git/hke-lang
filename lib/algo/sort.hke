@@ -1,0 +1,10 @@
+// HKE Lang Standard Library — Sort
+// Maps to: std::sort
+
+// Sort a container in-place using the default comparator (ascending)
+template <class T>
+fun sort(var &container: T) { }
+
+// Sort a container in-place using a custom comparator
+template <class T, class Cmp>
+fun sort(var &container: T, cmp: Cmp) { }

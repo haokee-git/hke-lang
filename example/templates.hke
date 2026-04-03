@@ -1,0 +1,65 @@
+// Example 7: Generic classes and template functions
+import vector
+
+template <class T>
+class Stack {
+  private {
+    var data: Vector<T>
+  }
+
+  Stack() { }
+
+  fun push(value: T) {
+    data.pushBack(value)
+  }
+
+  fun pop(): T {
+    val top = data.back()
+    data.popBack()
+    return top
+  }
+
+  fun top(): T {
+    return data.back()
+  }
+
+  fun empty(): Bool {
+    return data.empty()
+  }
+
+  fun size(): Int {
+    return data.size()
+  }
+}
+
+template <class T>
+fun maxElement(v: Vector<T>): T {
+  var result = v.at(0)
+  for (val elem : v) {
+    if (elem > result) {
+      result = elem
+    }
+  }
+  return result
+}
+
+fun main() {
+  val stack = Stack<Int>()
+  for (var i = 1; i <= 5; i++) {
+    stack.push(i * i)
+  }
+  println("Stack size: ${stack.size()}")
+  while (!stack.empty()) {
+    print("${stack.pop()} ")
+  }
+  println()
+
+  val nums = Vector<Int>()
+  nums.pushBack(3); nums.pushBack(1); nums.pushBack(4)
+  nums.pushBack(1); nums.pushBack(5); nums.pushBack(9)
+  println("Max: ${maxElement(nums)}")
+
+  val strs = Vector<String>()
+  strs.pushBack("apple"); strs.pushBack("banana"); strs.pushBack("cherry")
+  println("Max string: ${maxElement(strs)}")
+}

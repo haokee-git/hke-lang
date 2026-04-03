@@ -1,0 +1,75 @@
+// Example 4: Functions, recursion, templates, default parameters
+import vector
+import algo.sort
+import algo.greater
+
+fun main() {
+  // Call functions defined below
+  println("fib(10) = ${fib(10)}")
+  println("factorial(5) = ${factorial(5)}")
+
+  // Default parameters
+  println("greet() = ${greet()}")
+  println("greet(\"Alice\") = ${greet("Alice")}")
+
+  // Template function
+  var a = 10
+  var b = 20
+  swap(a, b)
+  println("After swap: a=${a}, b=${b}")
+
+  // Vector and range-for
+  val v = Vector<Int>()
+  for (var i = 1; i <= 5; i++) {
+    v.pushBack(i); v.pushBack(i * i)
+  }
+  print("v = ")
+  for (val elem : v) {
+    print("${elem} ")
+  }
+  println()
+
+  // Sort descending
+  sort(v, Greater<Int>())
+  print("sorted desc = ")
+  for (val elem : v) {
+    print("${elem} ")
+  }
+  println()
+
+  // Sort with lambda
+  sort(v, { a, b -> a < b })
+  print("sorted asc  = ")
+  for (val elem : v) {
+    print("${elem} ")
+  }
+  println()
+}
+
+fun fib(n: Int = 0): Int {
+  if (n <= 0) {
+    return 0
+  }
+  if (n <= 2) {
+    return 1
+  }
+  return fib(n - 1) + fib(n - 2)
+}
+
+fun factorial(n: Int): Long {
+  if (n <= 1) {
+    return Long(1)
+  }
+  return Long(n) * factorial(n - 1)
+}
+
+fun greet(name: String = "World"): String {
+  return "Hello, ${name}!"
+}
+
+template <class T>
+fun swap(var &a: T, var &b: T) {
+  val tmp = a
+  a = b
+  b = tmp
+}

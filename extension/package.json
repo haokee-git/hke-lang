@@ -1,0 +1,90 @@
+{
+  "name": "hke-lang",
+  "displayName": "HKE Language",
+  "description": "HKE Lang syntax highlighting, IntelliSense, and compiler integration",
+  "version": "0.1.0",
+  "publisher": "haokee",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Snippets"
+  ],
+  "activationEvents": [
+    "onLanguage:hke"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "hke",
+        "aliases": ["HKE", "hke"],
+        "extensions": [".hke"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "hke",
+        "scopeName": "source.hke",
+        "path": "./syntaxes/hke.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "hke.run",
+        "title": "HKE: Run File",
+        "icon": "$(play)"
+      },
+      {
+        "command": "hke.build",
+        "title": "HKE: Build File"
+      },
+      {
+        "command": "hke.transpile",
+        "title": "HKE: Transpile to C++"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "hke.run",
+          "when": "resourceExtname == .hke",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "HKE Language",
+      "properties": {
+        "hke.executablePath": {
+          "type": "string",
+          "default": "hke",
+          "description": "Path to the hke compiler executable"
+        },
+        "hke.lspPath": {
+          "type": "string",
+          "default": "hlsp",
+          "description": "Path to the hlsp language server executable"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^8.1.0"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.75.0",
+    "@types/node": "^18.0.0",
+    "typescript": "^5.0.0",
+    "@vscode/vsce": "^2.0.0"
+  }
+}

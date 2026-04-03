@@ -1,0 +1,18 @@
+// HKE Lang Standard Library — Math
+// Maps to: <cmath>
+
+fun abs(x: Int): Int { }
+fun abs(x: Double): Double { }
+fun sqrt(x: Double): Double { }
+fun pow(base: Double, exp: Double): Double { }
+fun floor(x: Double): Double { }
+fun ceil(x: Double): Double { }
+fun round(x: Double): Double { }
+fun sin(x: Double): Double { }
+fun cos(x: Double): Double { }
+fun tan(x: Double): Double { }
+fun log(x: Double): Double { }
+fun log10(x: Double): Double { }
+fun exp(x: Double): Double { }
+fun min(a: Int, b: Int): Int { }
+fun max(a: Int, b: Int): Int { }

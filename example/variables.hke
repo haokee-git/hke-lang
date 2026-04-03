@@ -1,0 +1,26 @@
+// Example 2: Variable declarations and type system
+fun main() {
+  val a = 1
+  val b: Int = 2
+  var c = Int()      // default initialized to 0
+
+  // Numeric literals
+  val binary = 0b1010      // 10
+  val hex    = 0xff        // 255
+  val f_lit  = 1.5f        // Float
+  val d_lit  = 3.14        // Double (default)
+  val d_lit2 = 2.71828d    // Explicit Double
+
+  // const: compile-time constant
+  const kMax: Int = 100
+  const kMod: Int = 1000000007
+
+  // Type promotion: Int + Double -> Double
+  val mixed = a + d_lit
+
+  println("a = ${a}, b = ${b}, c = ${c}")
+  println("binary = ${binary}, hex = ${hex}")
+  println("float = ${f_lit}, double = ${d_lit}")
+  println("kMax = ${kMax}, kMod = ${kMod}")
+  println("mixed = ${mixed}")
+}

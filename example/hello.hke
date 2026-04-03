@@ -1,0 +1,8 @@
+// Example 1: Hello World and basic I/O
+fun main() {
+  println("Hello, World!")
+  val name = "HKE"
+  println("Welcome to ${name} Language!")
+  print("No newline here. ")
+  println("Now there is.")
+}

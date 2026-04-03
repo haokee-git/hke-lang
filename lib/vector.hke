@@ -1,0 +1,22 @@
+// HKE Lang Standard Library — Vector<T>
+// Maps to: std::vector<T>
+
+template <class T>
+class Vector {
+  Vector() { }
+  Vector(size: Int) { }
+
+  fun pushBack(value: T) { }
+  fun popBack() { }
+  fun size(): Int { }
+  fun empty(): Bool { }
+  fun clear() { }
+  fun at(index: Int): T { }
+  fun front(): T { }
+  fun back(): T { }
+
+  fun operator[](index: Int): T { }
+
+  fun begin(): /* iterator */ { }
+  fun end():   /* iterator */ { }
+}
