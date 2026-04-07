@@ -1,0 +1,100 @@
+// HKE Lang Standard Library — Numeric algorithms
+
+import vector
+
+// Compute sum (or fold) of all elements starting from init.
+// Requires T to support iteration and + with V.
+template <class T, class V>
+fun accumulate(val &container: T, init: V): V {
+  var result = init
+  for (val x : container) {
+    result = result + x
+  }
+  return result
+}
+
+// Fold with a binary operation: result = op(result, x) for each x
+template <class T, class V, class Op>
+fun accumulate(val &container: T, init: V, op: Op): V {
+  var result = init
+  for (val x : container) {
+    result = op(result, x)
+  }
+  return result
+}
+
+// Fill container with sequentially increasing values: start, start+1, start+2, ...
+// Requires container to support size() and indexed assignment via [i].
+template <class T, class V>
+fun iota(var &container: T, start: V) {
+  var val_ = start
+  for (var i = 0; i < container.size(); i++) {
+    container[i] = val_
+    val_ = val_ + V(1)
+  }
+}
+
+// Write into result: result[i] = a[i] - a[i-1] (adjacent differences)
+// result[0] = a[0]
+template <class T>
+fun adjacentDifference(val &a: T, var &result: T) {
+  val n = a.size()
+  if (n == 0) { return }
+  result.resize(n)
+  result[0] = a[0]
+  for (var i = 1; i < n; i++) {
+    result[i] = a[i] - a[i - 1]
+  }
+}
+
+// In-place: a[i] -= a[i-1]
+template <class T>
+fun adjacentDifference(var &a: T) {
+  val n = a.size()
+  for (var i = n - 1; i >= 1; i--) {
+    a[i] = a[i] - a[i - 1]
+  }
+}
+
+// Write into result: result[i] = a[0] + a[1] + ... + a[i] (prefix sums)
+template <class T>
+fun partialSum(val &a: T, var &result: T) {
+  val n = a.size()
+  if (n == 0) { return }
+  result.resize(n)
+  result[0] = a[0]
+  for (var i = 1; i < n; i++) {
+    result[i] = result[i - 1] + a[i]
+  }
+}
+
+// In-place prefix sum
+template <class T>
+fun partialSum(var &a: T) {
+  val n = a.size()
+  for (var i = 1; i < n; i++) {
+    a[i] = a[i] + a[i - 1]
+  }
+}
+
+// Inner product: sum of a[i] * b[i], starting from init
+template <class TA, class TB, class V>
+fun innerProduct(val &a: TA, val &b: TB, init: V): V {
+  var result = init
+  val n = a.size()
+  for (var i = 0; i < n; i++) {
+    result = result + a[i] * b[i]
+  }
+  return result
+}
+
+// Inner product with custom add and multiply operations
+template <class TA, class TB, class V, class AddOp, class MulOp>
+fun innerProduct(val &a: TA, val &b: TB, init: V, add_op: AddOp, mul_op: MulOp): V {
+  var result = init
+  val n = a.size()
+  for (var i = 0; i < n; i++) {
+    result = add_op(result, mul_op(a[i], b[i]))
+  }
+  return result
+}

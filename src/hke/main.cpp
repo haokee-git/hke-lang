@@ -47,6 +47,8 @@ static void print_help(const char* prog) {
             << "    Set output file name\n"
             << "  " << green << "-O1, -O2, -O3" << reset
             << "         Optimization level (default: -O0)\n"
+            << "  " << green << "--lib-path <dir>" << reset
+            << "      Override lib/ directory for stdlib imports\n"
             << "  " << green << "-h, --help" << reset
             << "            Show this help message\n"
             << "  " << green << "-v, --version" << reset
@@ -124,6 +126,14 @@ int main(int argc, char* argv[]) {
     } else if (a == "-O1") { opts.opt_level = 1;
     } else if (a == "-O2") { opts.opt_level = 2;
     } else if (a == "-O3") { opts.opt_level = 3;
+    } else if (a == "--lib-path") {
+      if (i + 1 < args.size()) {
+        ++i;
+        opts.lib_path = args[i];
+      } else {
+        std::cerr << "error: --lib-path requires a directory\n";
+        return 1;
+      }
     } else if (a[0] != '-') {
       opts.input_file = a;
     } else {
@@ -156,6 +166,49 @@ int main(int argc, char* argv[]) {
 
   hke::DiagEngine diag(true);
   hke::Compiler compiler(diag);
+
+  // Auto-detect lib/ directory
+  {
+    auto try_lib_dir = [&](const std::string& candidate) -> bool {
+      std::string test = candidate;
+      if (!test.empty() && test.back() != '/' && test.back() != '\\') test += '/';
+      return file_exists(test + "io.hke") || file_exists(test + "vector.hke");
+    };
+
+    std::string lib_dir;
+    const char* env_lib = std::getenv("HKE_LIB_DIR");
+    if (env_lib && try_lib_dir(env_lib)) {
+      lib_dir = env_lib;
+    } else if (try_lib_dir("lib")) {
+      lib_dir = "lib";
+    } else {
+#ifdef _WIN32
+      char exe_buf[MAX_PATH];
+      DWORD len = GetModuleFileNameA(NULL, exe_buf, MAX_PATH);
+      if (len > 0) {
+        std::string exe_path(exe_buf, len);
+        size_t slash = exe_path.find_last_of("/\\");
+        if (slash != std::string::npos) {
+          std::string exe_dir = exe_path.substr(0, slash);
+          std::string candidate = exe_dir + "/../lib";
+          if (try_lib_dir(candidate)) lib_dir = candidate;
+          if (lib_dir.empty()) {
+            candidate = exe_dir + "/lib";
+            if (try_lib_dir(candidate)) lib_dir = candidate;
+          }
+        }
+      }
+#endif
+    }
+    if (!lib_dir.empty()) {
+      compiler.set_lib_dir(lib_dir);
+    }
+  }
+
+  // --lib-path flag overrides auto-detected lib directory
+  if (!opts.lib_path.empty()) {
+    compiler.set_lib_dir(opts.lib_path);
+  }
 
   std::cerr << "\n";
   print_status("Compiling", opts.input_file);

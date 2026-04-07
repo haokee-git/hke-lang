@@ -1,0 +1,84 @@
+// HKE Lang Standard Library — Partition algorithms
+
+import vector
+
+// Partition: rearrange so pred(x)=true elements come first.
+// Returns the index of the first element where pred is false.
+template <class T, class Pred>
+fun partition(var &container: T, pred: Pred): Int {
+  var lo = 0
+  var hi = container.size() - 1
+  while (lo <= hi) {
+    while (lo <= hi && pred(container[lo])) {
+      lo = lo + 1
+    }
+    while (lo <= hi && !pred(container[hi])) {
+      hi = hi - 1
+    }
+    if (lo < hi) {
+      val tmp = container[lo]
+      container[lo] = container[hi]
+      container[hi] = tmp
+      lo = lo + 1
+      hi = hi - 1
+    }
+  }
+  return lo
+}
+
+// Check if container is partitioned by pred
+template <class T, class Pred>
+fun isPartitioned(val &container: T, pred: Pred): Bool {
+  var found_false = false
+  for (var i = 0; i < container.size(); i++) {
+    if (!pred(container[i])) {
+      found_false = true
+    } else if (found_false) {
+      return false
+    }
+  }
+  return true
+}
+
+// Find the partition point (first index where pred is false) in a partitioned container
+template <class T, class Pred>
+fun partitionPoint(val &container: T, pred: Pred): Int {
+  var lo = 0
+  var hi = container.size()
+  while (lo < hi) {
+    val mid = lo + (hi - lo) / 2
+    if (pred(container[mid])) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  return lo
+}
+
+// Stable partition: preserves relative order of elements within each group.
+// Uses a temporary copy. O(n) space, O(n) time.
+template <class T, class Pred>
+fun stablePartition(var &container: Vector<T>, pred: Pred): Int {
+  val n = container.size()
+  var left: Vector<T>
+  var right: Vector<T>
+  for (var i = 0; i < n; i++) {
+    if (pred(container[i])) {
+      left.pushBack(container[i])
+    } else {
+      right.pushBack(container[i])
+    }
+  }
+  var k = 0
+  for (var i = 0; i < left.size(); i++) {
+    container[k] = left[i]
+    k = k + 1
+  }
+  val split = k
+  for (var i = 0; i < right.size(); i++) {
+    container[k] = right[i]
+    k = k + 1
+  }
+  return split
+}

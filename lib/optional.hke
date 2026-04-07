@@ -1,0 +1,16 @@
+// HKE Lang Standard Library — Optional<T>
+// Maps to: std::optional<T>
+
+template <class T>
+class Optional {
+  Optional() { }
+  Optional(value: T) { }
+
+  fun hasValue(): Bool { }
+  fun value(): &T { }
+  fun valueOr(default_val: T): T { }
+  fun reset() { }
+
+  // Implicit bool conversion
+  fun operator Bool(): Bool { }
+}

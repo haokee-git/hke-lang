@@ -1,0 +1,66 @@
+// HKE Lang Standard Library — Queue<T>
+// FIFO queue using an Array<T> with a head pointer.
+// The head_ index advances on dequeue; periodic compaction when head_ > size/2.
+
+template <class T>
+class Queue {
+  private {
+    var data_: Array<T>
+    var head_: Int
+
+    fun compact() {
+      val n = data_.size() - head_
+      for (var i = 0; i < n; i++) {
+        data_[i] = data_[head_ + i]
+      }
+      data_.resize(n)
+      head_ = 0
+    }
+  }
+
+  Queue() {
+    head_ = 0
+  }
+
+  fun push(value: T) {
+    data_.pushBack(value)
+  }
+
+  fun pop() {
+    if (head_ >= data_.size()) {
+      throw RuntimeException("Queue::pop: queue is empty")
+    }
+    head_ = head_ + 1
+    // Compact if head is past half
+    if (head_ > data_.size() / 2 && data_.size() > 16) {
+      compact()
+    }
+  }
+
+  fun front(): &T {
+    if (head_ >= data_.size()) {
+      throw RuntimeException("Queue::front: queue is empty")
+    }
+    return data_[head_]
+  }
+
+  fun back(): &T {
+    if (head_ >= data_.size()) {
+      throw RuntimeException("Queue::back: queue is empty")
+    }
+    return data_.back()
+  }
+
+  fun size(): Int {
+    return data_.size() - head_
+  }
+
+  fun isEmpty(): Bool {
+    return head_ >= data_.size()
+  }
+
+  fun clear() {
+    data_.clear()
+    head_ = 0
+  }
+}

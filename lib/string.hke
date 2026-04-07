@@ -1,0 +1,47 @@
+// HKE Lang Standard Library — String utilities
+// String type itself is a compiler built-in.
+// These are free functions operating on strings.
+
+// Convert value to string
+template <class T>
+fun toString(value: T): String { }
+
+// Parse string to Int
+fun parseInt(s: String): Int { }
+
+// Parse string to Long
+fun parseLong(s: String): Long { }
+
+// Parse string to Double
+fun parseDouble(s: String): Double { }
+
+// Parse string to Float
+fun parseFloat(s: String): Float { }
+
+// Check if string is numeric
+fun isNumeric(s: String): Bool { }
+
+// Join a container of strings with a separator
+template <class Container>
+fun join(container: Container, sep: String): String { }
+
+// Split a string by delimiter
+fun split(s: String, delim: String): Vector<String> { }
+
+// Trim whitespace from both ends
+fun trim(s: String): String { }
+
+// Convert to uppercase
+fun toUpperCase(s: String): String { }
+
+// Convert to lowercase
+fun toLowerCase(s: String): String { }
+
+// Check if string starts with prefix
+fun startsWith(s: String, prefix: String): Bool { }
+
+// Check if string ends with suffix
+fun endsWith(s: String, suffix: String): Bool { }
+
+// Replace all occurrences of from with to
+fun replaceAll(s: String, from: String, to: String): String { }

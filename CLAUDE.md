@@ -31,6 +31,69 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 
 ---
 
+## 当前实现状态（2026-04-07）
+
+### 编译器核心（`src/hke/`）
+
+- **Lexer**：完整词法分析，支持字符串插值 `${expr}`、二/八/十六进制字面量、浮点 `f`/`d` 后缀
+- **Parser**：完整语法分析，支持所有语言特性（模板、类、接口、继承、运算符重载、lambda、range-for、try/catch 等）
+- **Sema**：语义分析，含 `val`/`const` 不可变性检查、运算符类型检查、未定义标识符警告
+- **CodeGen**：代码生成，HKE → C++17，支持 `__hke_Array<T>` 原语、字符串插值（`__hke::tostr`）、前向声明
+- **Compiler**：完整编译流水线；实现了 `import` 导入解析（自动在 `lib/` 下查找 `.hke` 文件并内联编译结果）；支持 `--lib-path` 参数和 `HKE_LIB_DIR` 环境变量
+
+### 类型系统
+
+- 基础类型：`Bool`, `Byte`, `Short`, `Int`, `UInt`, `Long`, `ULong`, `Float`, `Double`, `Char`, `String`, `Void`
+- 唯一数组原语：`Array<T>` → 编译器映射为 `__hke_Array<T>`（封装 `std::vector<T>`，使用 HKE 风格方法名）
+- 所有其他容器和算法均由 `lib/` 中的 HKE 代码实现
+
+### 标准库（`lib/`）—— 全部使用 HKE 语言实现
+
+**容器**（基于 `Array<T>` 实现真实逻辑）：
+- `vector.hke` — Vector\<T\>（动态数组）
+- `deque.hke` — Deque\<T\>（循环缓冲区双端队列）
+- `list.hke` — List\<T\>（数组节点池双向链表）
+- `forwardList.hke` — ForwardList\<T\>（单向链表）
+- `set.hke` — Set\<T\>、MultiSet\<T\>（有序数组+二分查找）
+- `map.hke` — Map\<K,V\>、MultiMap\<K,V\>（并行有序数组）
+- `unorderedSet.hke` — UnorderedSet\<T\>、UnorderedMultiset\<T\>（分离链接哈希表）
+- `unorderedMap.hke` — UnorderedMap\<K,V\>、UnorderedMultimap\<K,V\>
+- `stack.hke` — Stack\<T\>
+- `queue.hke` — Queue\<T\>
+- `priorityQueue.hke` — PriorityQueue\<T\>（二叉最大堆）
+
+**算法**（`lib/algo/`，全部含真实循环实现）：
+- `sort.hke` — sort（快速排序+插入排序）、stableSort（归并排序）、isSorted
+- `find.hke` — allOf、anyOf、noneOf、forEach、count、countIf、find、findIf、findIfNot、binarySearch、lowerBound、upperBound、adjacentFind
+- `transform.hke` — transform、fill、generate、replace、reverse、remove、copy、rotate、unique、min、max、minElement、maxElement
+- `partition.hke` — partition、stablePartition、isPartitioned、partitionPoint
+- `heap.hke` — makeHeap、pushHeap、popHeap、sortHeap、isHeap
+- `set.hke` — includes、setUnion、setIntersection、setDifference、setSymmetricDifference、merge
+- `greater.hke` — Greater\<T\>、Less\<T\>、EqualTo\<T\> 仿函数类
+
+**工具库**：
+- `numeric.hke` — accumulate、iota、innerProduct、adjacentDifference、partialSum
+- `pair.hke` — Pair\<A,B\>、makePair
+- `tuple.hke` — Tuple2/3/4
+- `optional.hke` — Optional\<T\>
+- `function.hke` — Function0/1/2/3
+- `iterator.hke` — advance、distance、next、prev、begin、end
+- `string.hke` — 字符串工具函数
+- `hash.hke` — Hash\<T\>
+- `exception.hke` — Exception 层次结构
+- `io.hke` — print/println/readLine
+- `types.hke` — 内置类型文档
+
+### 待完成 / 已知问题
+
+- `fun operator()(...)` 语法（仿函数调用运算符）解析器尚不支持
+- 构造函数代码生成：`void ClassName()` 应生成为 `ClassName()` 而非 `void ClassName()`
+- `this.member` 应生成为 `this->member`
+- `super(...)` 构造函数调用需生成为成员初始化列表
+- import 导入的 lib 代码中，嵌套模板参数与外层模板参数冲突问题
+
+---
+
 后期我会不断修改方案，你需要同步更改 `design` 当中的文件。
 
 此项目是一个 git 存储库，每次修改之后你需要提交更改，但是不需要推送。

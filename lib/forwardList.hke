@@ -1,0 +1,228 @@
+// HKE Lang Standard Library — ForwardList<T>
+// Singly-linked list using an array-based node pool.
+
+template <class T>
+class ForwardList {
+  private {
+    var vals_: Array<T>
+    var next_: Array<Int>
+    var free_head_: Int
+    var head_: Int
+    var size_: Int
+
+    fun allocNode(value: T): Int {
+      var idx: Int
+      if (free_head_ != -1) {
+        idx = free_head_
+        free_head_ = next_[free_head_]
+        vals_[idx] = value
+        next_[idx] = -1
+      } else {
+        idx = vals_.size()
+        vals_.pushBack(value)
+        next_.pushBack(-1)
+      }
+      return idx
+    }
+
+    fun freeNode(idx: Int) {
+      next_[idx] = free_head_
+      free_head_ = idx
+    }
+  }
+
+  // Default constructor
+  ForwardList() {
+    free_head_ = -1
+    head_ = -1
+    size_ = 0
+  }
+
+  // Construct with initial size and fill value
+  ForwardList(size: Int, value: T) {
+    free_head_ = -1
+    head_ = -1
+    size_ = 0
+    var i = 0
+    while (i < size) {
+      pushFront(value)
+      i = i + 1
+    }
+  }
+
+  // Copy constructor
+  ForwardList(other: ForwardList<T>) {
+    free_head_ = -1
+    head_ = -1
+    size_ = 0
+    // Collect nodes from other in order, then push in reverse
+    var tmp: Array<T>
+    var curr = other.headNode()
+    while (curr != -1) {
+      tmp.pushBack(other.nodeValue(curr))
+      curr = other.nextNode(curr)
+    }
+    // Push in reverse so order is preserved
+    var i = tmp.size() - 1
+    while (i >= 0) {
+      pushFront(tmp[i])
+      i = i - 1
+    }
+  }
+
+  // Add element to front
+  fun pushFront(value: T) {
+    val idx = allocNode(value)
+    next_[idx] = head_
+    head_ = idx
+    size_ = size_ + 1
+  }
+
+  // Remove first element
+  fun popFront() {
+    if (head_ == -1) {
+      throw RuntimeException("ForwardList::popFront: list is empty")
+    }
+    val old_head = head_
+    head_ = next_[head_]
+    freeNode(old_head)
+    size_ = size_ - 1
+  }
+
+  // Access first element
+  fun front(): &T {
+    if (head_ == -1) {
+      throw RuntimeException("ForwardList::front: list is empty")
+    }
+    return vals_[head_]
+  }
+
+  // Returns number of elements
+  fun size(): Int { return size_ }
+
+  // Returns true if the list contains no elements
+  fun isEmpty(): Bool { return size_ == 0 }
+
+  // Remove all elements
+  fun clear() {
+    head_ = -1
+    size_ = 0
+    free_head_ = -1
+    vals_.clear()
+    next_.clear()
+  }
+
+  // Remove first occurrence of value (equality via !(a<b) && !(b<a))
+  fun remove(value: T) {
+    var prev = -1
+    var curr = head_
+    while (curr != -1) {
+      if (!(vals_[curr] < value) && !(value < vals_[curr])) {
+        if (prev == -1) {
+          head_ = next_[curr]
+        } else {
+          next_[prev] = next_[curr]
+        }
+        freeNode(curr)
+        size_ = size_ - 1
+        return
+      }
+      prev = curr
+      curr = next_[curr]
+    }
+  }
+
+  // Reverse the order of elements
+  fun reverse() {
+    var new_head = -1
+    var curr = head_
+    while (curr != -1) {
+      val nxt = next_[curr]
+      next_[curr] = new_head
+      new_head = curr
+      curr = nxt
+    }
+    head_ = new_head
+  }
+
+  // Sort elements in ascending order (insertion sort)
+  fun sort() {
+    if (head_ == -1) { return }
+    var sorted = -1
+    var curr = head_
+    while (curr != -1) {
+      val nxt = next_[curr]
+      // Insert curr into sorted list
+      if (sorted == -1 || vals_[curr] < vals_[sorted]) {
+        next_[curr] = sorted
+        sorted = curr
+      } else {
+        var pos = sorted
+        while (next_[pos] != -1 && !(vals_[curr] < vals_[next_[pos]])) {
+          pos = next_[pos]
+        }
+        next_[curr] = next_[pos]
+        next_[pos] = curr
+      }
+      curr = nxt
+    }
+    head_ = sorted
+  }
+
+  // Remove consecutive duplicate elements (list should be sorted first)
+  fun unique() {
+    var curr = head_
+    while (curr != -1 && next_[curr] != -1) {
+      val nxt = next_[curr]
+      if (!(vals_[curr] < vals_[nxt]) && !(vals_[nxt] < vals_[curr])) {
+        // Duplicate: remove nxt
+        next_[curr] = next_[nxt]
+        freeNode(nxt)
+        size_ = size_ - 1
+      } else {
+        curr = nxt
+      }
+    }
+  }
+
+  // Merge another sorted forward list into this sorted forward list
+  fun merge(other: ForwardList<T>) {
+    if (other.headNode() == -1) { return }
+    // Collect all elements from both lists into a temp array
+    var tmp: Array<T>
+    var curr = head_
+    while (curr != -1) {
+      tmp.pushBack(vals_[curr])
+      curr = next_[curr]
+    }
+    curr = other.headNode()
+    while (curr != -1) {
+      tmp.pushBack(other.nodeValue(curr))
+      curr = other.nextNode(curr)
+    }
+    // Sort tmp (insertion sort)
+    var i = 1
+    while (i < tmp.size()) {
+      val key = tmp[i]
+      var j = i - 1
+      while (j >= 0 && key < tmp[j]) {
+        tmp[j + 1] = tmp[j]
+        j = j - 1
+      }
+      tmp[j + 1] = key
+      i = i + 1
+    }
+    // Rebuild list from sorted tmp
+    clear()
+    i = tmp.size() - 1
+    while (i >= 0) {
+      pushFront(tmp[i])
+      i = i - 1
+    }
+  }
+
+  // Traversal helpers
+  fun headNode(): Int { return head_ }
+  fun nextNode(idx: Int): Int { return next_[idx] }
+  fun nodeValue(idx: Int): &T { return vals_[idx] }
+}

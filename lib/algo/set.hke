@@ -1,0 +1,135 @@
+// HKE Lang Standard Library — Set operations on sorted containers
+// Operates on sorted Vector<T>; maps to std::includes, std::set_union, etc.
+
+import vector
+
+// Check if sorted container b is a subset of sorted container a
+template <class T>
+fun includes(val &a: Vector<T>, val &b: Vector<T>): Bool {
+  var i = 0
+  var j = 0
+  while (j < b.size()) {
+    if (i >= a.size()) { return false }
+    if (a[i] < b[j]) {
+      i = i + 1
+    } else if (b[j] < a[i]) {
+      return false
+    } else {
+      i = i + 1
+      j = j + 1
+    }
+  }
+  return true
+}
+
+// Set union: merge two sorted containers into result (no duplicates)
+template <class T>
+fun setUnion(val &a: Vector<T>, val &b: Vector<T>, var &result: Vector<T>) {
+  result.clear()
+  var i = 0
+  var j = 0
+  while (i < a.size() && j < b.size()) {
+    if (a[i] < b[j]) {
+      result.pushBack(a[i]); i = i + 1
+    } else if (b[j] < a[i]) {
+      result.pushBack(b[j]); j = j + 1
+    } else {
+      result.pushBack(a[i]); i = i + 1; j = j + 1
+    }
+  }
+  while (i < a.size()) { result.pushBack(a[i]); i = i + 1 }
+  while (j < b.size()) { result.pushBack(b[j]); j = j + 1 }
+}
+
+// Set intersection: elements present in both a and b
+template <class T>
+fun setIntersection(val &a: Vector<T>, val &b: Vector<T>, var &result: Vector<T>) {
+  result.clear()
+  var i = 0
+  var j = 0
+  while (i < a.size() && j < b.size()) {
+    if (a[i] < b[j]) {
+      i = i + 1
+    } else if (b[j] < a[i]) {
+      j = j + 1
+    } else {
+      result.pushBack(a[i]); i = i + 1; j = j + 1
+    }
+  }
+}
+
+// Set difference: elements in a but not in b
+template <class T>
+fun setDifference(val &a: Vector<T>, val &b: Vector<T>, var &result: Vector<T>) {
+  result.clear()
+  var i = 0
+  var j = 0
+  while (i < a.size()) {
+    if (j >= b.size() || a[i] < b[j]) {
+      result.pushBack(a[i]); i = i + 1
+    } else if (b[j] < a[i]) {
+      j = j + 1
+    } else {
+      i = i + 1; j = j + 1
+    }
+  }
+}
+
+// Symmetric difference: elements in either a or b but not both
+template <class T>
+fun setSymmetricDifference(val &a: Vector<T>, val &b: Vector<T>, var &result: Vector<T>) {
+  result.clear()
+  var i = 0
+  var j = 0
+  while (i < a.size() && j < b.size()) {
+    if (a[i] < b[j]) {
+      result.pushBack(a[i]); i = i + 1
+    } else if (b[j] < a[i]) {
+      result.pushBack(b[j]); j = j + 1
+    } else {
+      i = i + 1; j = j + 1
+    }
+  }
+  while (i < a.size()) { result.pushBack(a[i]); i = i + 1 }
+  while (j < b.size()) { result.pushBack(b[j]); j = j + 1 }
+}
+
+// Merge two sorted vectors into result (keeps all elements, including duplicates)
+template <class T>
+fun merge(val &a: Vector<T>, val &b: Vector<T>, var &result: Vector<T>) {
+  result.clear()
+  var i = 0
+  var j = 0
+  while (i < a.size() && j < b.size()) {
+    if (b[j] < a[i]) {
+      result.pushBack(b[j]); j = j + 1
+    } else {
+      result.pushBack(a[i]); i = i + 1
+    }
+  }
+  while (i < a.size()) { result.pushBack(a[i]); i = i + 1 }
+  while (j < b.size()) { result.pushBack(b[j]); j = j + 1 }
+}
+
+// Merge two consecutive sorted halves of a vector in-place, split at mid
+template <class T>
+fun inplaceMerge(var &container: Vector<T>, mid: Int) {
+  var left: Vector<T>
+  var right: Vector<T>
+  var i = 0
+  while (i < mid) { left.pushBack(container[i]); i = i + 1 }
+  while (i < container.size()) { right.pushBack(container[i]); i = i + 1 }
+  var li = 0
+  var ri = 0
+  var pos = 0
+  while (li < left.size() && ri < right.size()) {
+    if (right[ri] < left[li]) {
+      container[pos] = right[ri]; ri = ri + 1
+    } else {
+      container[pos] = left[li]; li = li + 1
+    }
+    pos = pos + 1
+  }
+  while (li < left.size()) { container[pos] = left[li]; li = li + 1; pos = pos + 1 }
+  while (ri < right.size()) { container[pos] = right[ri]; ri = ri + 1; pos = pos + 1 }
+}

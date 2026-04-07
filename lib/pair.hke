@@ -1,0 +1,17 @@
+// HKE Lang Standard Library — Pair
+// Maps to: std::pair<A,B>
+
+template <class A, class B>
+class Pair {
+  public {
+    var first: A
+    var second: B
+  }
+
+  Pair() { }
+  Pair(first: A, second: B) { }
+}
+
+// Create a pair from two values
+template <class A, class B>
+fun makePair(first: A, second: B): Pair<A, B> { }

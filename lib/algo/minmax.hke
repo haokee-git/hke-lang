@@ -1,0 +1,44 @@
+// HKE Lang Standard Library — Min/max functions
+// Maps to: std::min, std::max, std::minmax, std::min_element, etc.
+
+// Return the smaller of two values
+template <class T>
+fun min(a: T, b: T): T { }
+
+template <class T, class Cmp>
+fun min(a: T, b: T, cmp: Cmp): T { }
+
+// Return the larger of two values
+template <class T>
+fun max(a: T, b: T): T { }
+
+template <class T, class Cmp>
+fun max(a: T, b: T, cmp: Cmp): T { }
+
+// Return both min and max as a Pair<T, T>
+template <class T>
+fun minmax(a: T, b: T): Pair<T, T> { }
+
+template <class T, class Cmp>
+fun minmax(a: T, b: T, cmp: Cmp): Pair<T, T> { }
+
+// Return index of the smallest element in the container
+template <class T>
+fun minElement(val &container: T): Int { }
+
+template <class T, class Cmp>
+fun minElement(val &container: T, cmp: Cmp): Int { }
+
+// Return index of the largest element in the container
+template <class T>
+fun maxElement(val &container: T): Int { }
+
+template <class T, class Cmp>
+fun maxElement(val &container: T, cmp: Cmp): Int { }
+
+// Return indices of both min and max elements as Pair<Int, Int>
+template <class T>
+fun minmaxElement(val &container: T): Pair<Int, Int> { }
+
+template <class T, class Cmp>
+fun minmaxElement(val &container: T, cmp: Cmp): Pair<Int, Int> { }

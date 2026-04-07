@@ -1,10 +1,190 @@
-// HKE Lang Standard Library — Sort
-// Maps to: std::sort
+// HKE Lang Standard Library — Sorting algorithms
+// Implements introsort-style (quicksort + insertion sort for small ranges).
 
-// Sort a container in-place using the default comparator (ascending)
+import vector
+
+// Insertion sort on v[lo..hi] inclusive
 template <class T>
-fun sort(var &container: T) { }
+fun insertionSortRange(var &v: Vector<T>, lo: Int, hi: Int) {
+  for (var i = lo + 1; i <= hi; i++) {
+    val key = v[i]
+    var j = i - 1
+    while (j >= lo && v[j] > key) {
+      v[j + 1] = v[j]
+      j = j - 1
+    }
+    v[j + 1] = key
+  }
+}
 
-// Sort a container in-place using a custom comparator
+// Lomuto partition: returns pivot index after partitioning v[lo..hi]
+template <class T>
+fun partitionRange(var &v: Vector<T>, lo: Int, hi: Int): Int {
+  // Median-of-three pivot selection
+  val mid = lo + (hi - lo) / 2
+  if (v[mid] < v[lo]) {
+    val tmp = v[lo]; v[lo] = v[mid]; v[mid] = tmp
+  }
+  if (v[hi] < v[lo]) {
+    val tmp = v[lo]; v[lo] = v[hi]; v[hi] = tmp
+  }
+  if (v[mid] < v[hi]) {
+    val tmp = v[mid]; v[mid] = v[hi]; v[hi] = tmp
+  }
+  val pivot = v[hi]
+  var i = lo - 1
+  for (var j = lo; j < hi; j++) {
+    if (v[j] <= pivot) {
+      i = i + 1
+      val tmp = v[i]; v[i] = v[j]; v[j] = tmp
+    }
+  }
+  val tmp = v[i + 1]; v[i + 1] = v[hi]; v[hi] = tmp
+  return i + 1
+}
+
+// Recursive quicksort
+template <class T>
+fun quickSortRange(var &v: Vector<T>, lo: Int, hi: Int) {
+  if (hi - lo < 16) {
+    insertionSortRange(v, lo, hi)
+    return
+  }
+  if (lo < hi) {
+    val p = partitionRange(v, lo, hi)
+    quickSortRange(v, lo, p - 1)
+    quickSortRange(v, p + 1, hi)
+  }
+}
+
+// Sort a Vector<T> in ascending order using operator<
+template <class T>
+fun sort(var &v: Vector<T>) {
+  val n = v.size()
+  if (n <= 1) { return }
+  quickSortRange(v, 0, n - 1)
+}
+
+// Sort with custom comparator: cmp(a, b) returns true if a should come before b
 template <class T, class Cmp>
-fun sort(var &container: T, cmp: Cmp) { }
+fun insertionSortRangeCmp(var &v: Vector<T>, lo: Int, hi: Int, cmp: Cmp) {
+  for (var i = lo + 1; i <= hi; i++) {
+    val key = v[i]
+    var j = i - 1
+    while (j >= lo && cmp(key, v[j])) {
+      v[j + 1] = v[j]
+      j = j - 1
+    }
+    v[j + 1] = key
+  }
+}
+
+template <class T, class Cmp>
+fun partitionRangeCmp(var &v: Vector<T>, lo: Int, hi: Int, cmp: Cmp): Int {
+  val mid = lo + (hi - lo) / 2
+  if (cmp(v[mid], v[lo])) {
+    val tmp = v[lo]; v[lo] = v[mid]; v[mid] = tmp
+  }
+  if (cmp(v[hi], v[lo])) {
+    val tmp = v[lo]; v[lo] = v[hi]; v[hi] = tmp
+  }
+  if (cmp(v[mid], v[hi])) {
+    val tmp = v[mid]; v[mid] = v[hi]; v[hi] = tmp
+  }
+  val pivot = v[hi]
+  var i = lo - 1
+  for (var j = lo; j < hi; j++) {
+    if (!cmp(pivot, v[j])) {
+      i = i + 1
+      val tmp = v[i]; v[i] = v[j]; v[j] = tmp
+    }
+  }
+  val tmp = v[i + 1]; v[i + 1] = v[hi]; v[hi] = tmp
+  return i + 1
+}
+
+template <class T, class Cmp>
+fun quickSortRangeCmp(var &v: Vector<T>, lo: Int, hi: Int, cmp: Cmp) {
+  if (hi - lo < 16) {
+    insertionSortRangeCmp(v, lo, hi, cmp)
+    return
+  }
+  if (lo < hi) {
+    val p = partitionRangeCmp(v, lo, hi, cmp)
+    quickSortRangeCmp(v, lo, p - 1, cmp)
+    quickSortRangeCmp(v, p + 1, hi, cmp)
+  }
+}
+
+template <class T, class Cmp>
+fun sort(var &v: Vector<T>, cmp: Cmp) {
+  val n = v.size()
+  if (n <= 1) { return }
+  quickSortRangeCmp(v, 0, n - 1, cmp)
+}
+
+// Stable sort: merge sort
+template <class T>
+fun mergeRange(var &v: Vector<T>, lo: Int, mid: Int, hi: Int) {
+  val left_size = mid - lo + 1
+  val right_size = hi - mid
+  var left: Vector<T>
+  var right: Vector<T>
+  left.resize(left_size)
+  right.resize(right_size)
+  for (var i = 0; i < left_size; i++) {
+    left[i] = v[lo + i]
+  }
+  for (var i = 0; i < right_size; i++) {
+    right[i] = v[mid + 1 + i]
+  }
+  var i = 0
+  var j = 0
+  var k = lo
+  while (i < left_size && j < right_size) {
+    if (!(right[j] < left[i])) {
+      v[k] = left[i]
+      i = i + 1
+    } else {
+      v[k] = right[j]
+      j = j + 1
+    }
+    k = k + 1
+  }
+  while (i < left_size) {
+    v[k] = left[i]
+    i = i + 1; k = k + 1
+  }
+  while (j < right_size) {
+    v[k] = right[j]
+    j = j + 1; k = k + 1
+  }
+}
+
+template <class T>
+fun mergeSortRange(var &v: Vector<T>, lo: Int, hi: Int) {
+  if (lo < hi) {
+    val mid = lo + (hi - lo) / 2
+    mergeSortRange(v, lo, mid)
+    mergeSortRange(v, mid + 1, hi)
+    mergeRange(v, lo, mid, hi)
+  }
+}
+
+template <class T>
+fun stableSort(var &v: Vector<T>) {
+  val n = v.size()
+  if (n <= 1) { return }
+  mergeSortRange(v, 0, n - 1)
+}
+
+// Check if sorted
+template <class T>
+fun isSorted(val &v: Vector<T>): Bool {
+  for (var i = 1; i < v.size(); i++) {
+    if (v[i] < v[i - 1]) {
+      return false
+    }
+  }
+  return true
+}

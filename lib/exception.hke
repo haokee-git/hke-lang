@@ -1,0 +1,32 @@
+// HKE Lang Standard Library — Exceptions
+// Maps to: std::exception hierarchy
+
+class Exception {
+  Exception() { }
+  Exception(message: String) { }
+  fun what(): String { }
+}
+
+class RuntimeException extends Exception {
+  RuntimeException(message: String) { }
+}
+
+class OutOfRangeException extends Exception {
+  OutOfRangeException(message: String) { }
+}
+
+class InvalidArgumentException extends Exception {
+  InvalidArgumentException(message: String) { }
+}
+
+class OverflowException extends Exception {
+  OverflowException(message: String) { }
+}
+
+class UnderflowException extends Exception {
+  UnderflowException(message: String) { }
+}
+
+class NullPointerException extends Exception {
+  NullPointerException(message: String) { }
+}

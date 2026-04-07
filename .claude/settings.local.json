@@ -28,7 +28,9 @@
       "Bash(build/bin/hke.exe example/errors/val_reassign.hke)",
       "Bash(build/bin/hke.exe example/errors/const_noncomptime.hke)",
       "Bash(build/bin/hke.exe example/errors/operator_types.hke)",
-      "Bash(build/bin/hke.exe /tmp/ref_test.hke)"
+      "Bash(build/bin/hke.exe /tmp/ref_test.hke)",
+      "Bash(g++ -std=c++17 -O0 -Isrc -o build/hke src/hke/main.cpp src/hke/lexer.cpp src/hke/parser.cpp src/hke/sema.cpp src/hke/codegen.cpp src/hke/compiler.cpp src/common/diag.cpp)",
+      "Bash(build/hke design/hke-lang-sample.hke)"
     ]
   }
 }

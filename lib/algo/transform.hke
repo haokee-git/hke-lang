@@ -1,0 +1,215 @@
+// HKE Lang Standard Library — Transform and modify algorithms
+
+import vector
+
+// Apply func to each element and store result back (in-place transform)
+template <class T, class Func>
+fun transform(var &container: T, func: Func) {
+  for (var i = 0; i < container.size(); i++) {
+    container[i] = func(container[i])
+  }
+}
+
+// Apply func to src and store result in dest
+// dest must be pre-sized to at least src.size()
+template <class TSrc, class TDest, class Func>
+fun transformTo(val &src: TSrc, var &dest: TDest, func: Func) {
+  dest.resize(src.size())
+  for (var i = 0; i < src.size(); i++) {
+    dest[i] = func(src[i])
+  }
+}
+
+// Fill all elements with value
+template <class T, class V>
+fun fill(var &container: T, value: V) {
+  for (var i = 0; i < container.size(); i++) {
+    container[i] = value
+  }
+}
+
+// Fill first n elements with value
+template <class T, class V>
+fun fillN(var &container: T, n: Int, value: V) {
+  for (var i = 0; i < n && i < container.size(); i++) {
+    container[i] = value
+  }
+}
+
+// Call gen() for each element and store result (gen takes no args)
+template <class T, class Gen>
+fun generate(var &container: T, gen: Gen) {
+  for (var i = 0; i < container.size(); i++) {
+    container[i] = gen()
+  }
+}
+
+// Replace all occurrences of old_val with new_val
+template <class T, class V>
+fun replace(var &container: T, old_val: V, new_val: V) {
+  for (var i = 0; i < container.size(); i++) {
+    if (!(container[i] < old_val) && !(old_val < container[i])) {
+      container[i] = new_val
+    }
+  }
+}
+
+// Replace elements satisfying pred with new_val
+template <class T, class Pred, class V>
+fun replaceIf(var &container: T, pred: Pred, new_val: V) {
+  for (var i = 0; i < container.size(); i++) {
+    if (pred(container[i])) {
+      container[i] = new_val
+    }
+  }
+}
+
+// Reverse elements in-place
+template <class T>
+fun reverse(var &container: T) {
+  var lo = 0
+  var hi = container.size() - 1
+  while (lo < hi) {
+    val tmp = container[lo]
+    container[lo] = container[hi]
+    container[hi] = tmp
+    lo = lo + 1
+    hi = hi - 1
+  }
+}
+
+// Remove all elements equal to value, return new logical size
+// Elements are shifted left; caller must resize after if needed.
+// Returns the number of remaining elements.
+template <class T, class V>
+fun remove(var &container: T, value: V): Int {
+  var write = 0
+  for (var i = 0; i < container.size(); i++) {
+    if ((container[i] < value) || (value < container[i])) {
+      container[write] = container[i]
+      write = write + 1
+    }
+  }
+  return write
+}
+
+// Remove elements satisfying pred, return new logical size
+template <class T, class Pred>
+fun removeIf(var &container: T, pred: Pred): Int {
+  var write = 0
+  for (var i = 0; i < container.size(); i++) {
+    if (!pred(container[i])) {
+      container[write] = container[i]
+      write = write + 1
+    }
+  }
+  return write
+}
+
+// Copy src into dest (dest will be resized)
+template <class TSrc, class TDest>
+fun copy(val &src: TSrc, var &dest: TDest) {
+  dest.resize(src.size())
+  for (var i = 0; i < src.size(); i++) {
+    dest[i] = src[i]
+  }
+}
+
+// Copy elements satisfying pred from src into dest
+template <class TSrc, class TDest, class Pred>
+fun copyIf(val &src: TSrc, var &dest: TDest, pred: Pred) {
+  dest.clear()
+  for (var i = 0; i < src.size(); i++) {
+    if (pred(src[i])) {
+      dest.pushBack(src[i])
+    }
+  }
+}
+
+// Rotate left by k positions (elements shift left, wrap around)
+template <class T>
+fun rotate(var &container: T, k: Int) {
+  val n = container.size()
+  if (n == 0) { return }
+  var actual_k = k % n
+  if (actual_k < 0) {
+    actual_k = actual_k + n
+  }
+  // Reverse entire array, then reverse first (n-k) and last k
+  reverse(container)
+  // Now reverse first (n - actual_k) elements
+  var lo = 0
+  var hi = n - actual_k - 1
+  while (lo < hi) {
+    val tmp = container[lo]
+    container[lo] = container[hi]
+    container[hi] = tmp
+    lo = lo + 1
+    hi = hi - 1
+  }
+  // Reverse last actual_k elements
+  lo = n - actual_k
+  hi = n - 1
+  while (lo < hi) {
+    val tmp = container[lo]
+    container[lo] = container[hi]
+    container[hi] = tmp
+    lo = lo + 1
+    hi = hi - 1
+  }
+}
+
+// Remove consecutive duplicates (logical), return new size
+template <class T>
+fun unique(var &container: T): Int {
+  val n = container.size()
+  if (n == 0) { return 0 }
+  var write = 1
+  for (var i = 1; i < n; i++) {
+    if ((container[i] < container[i - 1]) || (container[i - 1] < container[i])) {
+      container[write] = container[i]
+      write = write + 1
+    }
+  }
+  return write
+}
+
+// min of two values
+template <class T>
+fun min(a: T, b: T): T {
+  if (b < a) { return b }
+  return a
+}
+
+// max of two values
+template <class T>
+fun max(a: T, b: T): T {
+  if (a < b) { return b }
+  return a
+}
+
+// Min element in container, returns index (-1 if empty)
+template <class T>
+fun minElement(val &container: T): Int {
+  if (container.size() == 0) { return -1 }
+  var min_idx = 0
+  for (var i = 1; i < container.size(); i++) {
+    if (container[i] < container[min_idx]) {
+      min_idx = i
+    }
+  }
+  return min_idx
+}
+
+// Max element in container, returns index (-1 if empty)
+template <class T>
+fun maxElement(val &container: T): Int {
+  if (container.size() == 0) { return -1 }
+  var max_idx = 0
+  for (var i = 1; i < container.size(); i++) {
+    if (container[max_idx] < container[i]) {
+      max_idx = i
+    }
+  }
+  return max_idx
+}

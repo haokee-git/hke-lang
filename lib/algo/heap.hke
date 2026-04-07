@@ -1,0 +1,88 @@
+// HKE Lang Standard Library — Heap algorithms on Vector<T>
+// Implements a max-heap: v[0] is the maximum element.
+
+import vector
+
+// Sift element at index i down within v[0..n-1]
+template <class T>
+fun heapSiftDown(var &v: Vector<T>, i: Int, n: Int) {
+  while (true) {
+    var largest = i
+    val left = 2 * i + 1
+    val right = 2 * i + 2
+    if (left < n && v[largest] < v[left]) {
+      largest = left
+    }
+    if (right < n && v[largest] < v[right]) {
+      largest = right
+    }
+    if (largest == i) { return }
+    val tmp = v[i]; v[i] = v[largest]; v[largest] = tmp
+    i = largest
+  }
+}
+
+// Sift element at index i up
+template <class T>
+fun heapSiftUp(var &v: Vector<T>, i: Int) {
+  while (i > 0) {
+    val parent = (i - 1) / 2
+    if (v[parent] < v[i]) {
+      val tmp = v[parent]; v[parent] = v[i]; v[i] = tmp
+      i = parent
+    } else {
+      return
+    }
+  }
+}
+
+// Build a max-heap from v in O(n)
+template <class T>
+fun makeHeap(var &v: Vector<T>) {
+  val n = v.size()
+  var i = n / 2 - 1
+  while (i >= 0) {
+    heapSiftDown(v, i, n)
+    i = i - 1
+  }
+}
+
+// Push: element was appended to v, restore heap property
+template <class T>
+fun pushHeap(var &v: Vector<T>) {
+  heapSiftUp(v, v.size() - 1)
+}
+
+// Pop: move max (v[0]) to v[size-1], shrink logical heap by 1
+// After this, v[size-1] holds the max; call v.popBack() to actually remove it
+template <class T>
+fun popHeap(var &v: Vector<T>) {
+  if (v.size() <= 1) { return }
+  val tmp = v[0]
+  v[0] = v[v.size() - 1]
+  v[v.size() - 1] = tmp
+  heapSiftDown(v, 0, v.size() - 1)
+}
+
+// Sort: repeatedly pop from heap -> ascending order
+template <class T>
+fun sortHeap(var &v: Vector<T>) {
+  val n = v.size()
+  for (var i = n - 1; i > 0; i--) {
+    val tmp = v[0]; v[0] = v[i]; v[i] = tmp
+    heapSiftDown(v, 0, i)
+  }
+}
+
+// Check if v satisfies max-heap property
+template <class T>
+fun isHeap(val &v: Vector<T>): Bool {
+  val n = v.size()
+  for (var i = 1; i < n; i++) {
+    val parent = (i - 1) / 2
+    if (v[parent] < v[i]) {
+      return false
+    }
+  }
+  return true
+}

@@ -1,22 +1,160 @@
 // HKE Lang Standard Library — Vector<T>
-// Maps to: std::vector<T>
+// A dynamic array implemented using the Array<T> primitive.
 
 template <class T>
 class Vector {
+  private {
+    var data_: Array<T>
+  }
+
+  // Default constructor
   Vector() { }
-  Vector(size: Int) { }
 
-  fun pushBack(value: T) { }
-  fun popBack() { }
-  fun size(): Int { }
-  fun empty(): Bool { }
-  fun clear() { }
-  fun at(index: Int): T { }
-  fun front(): T { }
-  fun back(): T { }
+  // Construct with n default-initialized elements
+  Vector(n: Int) {
+    data_.resize(n)
+  }
 
-  fun operator[](index: Int): T { }
+  // Construct with n copies of value
+  Vector(n: Int, value: T) {
+    data_.resize(n, value)
+  }
 
-  fun begin(): /* iterator */ { }
-  fun end():   /* iterator */ { }
+  // Copy constructor
+  Vector(other: Vector<T>) {
+    data_.resize(other.size())
+    for (var i = 0; i < other.size(); i++) {
+      data_[i] = other[i]
+    }
+  }
+
+  // Add element to end
+  fun pushBack(value: T) {
+    data_.pushBack(value)
+  }
+
+  // Remove last element
+  fun popBack() {
+    data_.popBack()
+  }
+
+  // Access element by index (no bounds check)
+  fun operator[](index: Int): &T {
+    return data_[index]
+  }
+
+  // Access element by index (with bounds check, throws OutOfRangeException)
+  fun at(index: Int): &T {
+    if (index < 0 || index >= data_.size()) {
+      throw OutOfRangeException("Vector::at: index out of range")
+    }
+    return data_[index]
+  }
+
+  // Access first element
+  fun front(): &T {
+    return data_.front()
+  }
+
+  // Access last element
+  fun back(): &T {
+    return data_.back()
+  }
+
+  // Number of elements
+  fun size(): Int {
+    return data_.size()
+  }
+
+  // Returns true if the vector contains no elements
+  fun isEmpty(): Bool {
+    return data_.isEmpty()
+  }
+
+  // Returns true if the vector contains no elements (alias for isEmpty)
+  fun empty(): Bool {
+    return data_.isEmpty()
+  }
+
+  // Remove all elements
+  fun clear() {
+    data_.clear()
+  }
+
+  // Iterator to the first element
+  fun begin(): auto {
+    return data_.begin()
+  }
+
+  // Iterator past the last element
+  fun end(): auto {
+    return data_.end()
+  }
+
+  // Reverse iterator to the last element
+  fun rBegin(): auto {
+    return data_.rbegin()
+  }
+
+  // Reverse iterator before the first element
+  fun rEnd(): auto {
+    return data_.rend()
+  }
+
+  // Insert element before pos (by index), shifts elements right
+  fun insert(pos: Int, value: T) {
+    data_.pushBack(value)
+    var i = data_.size() - 1
+    while (i > pos) {
+      data_[i] = data_[i - 1]
+      i--
+    }
+    data_[pos] = value
+  }
+
+  // Remove element at pos (by index), shifts elements left
+  fun erase(pos: Int) {
+    var i = pos
+    while (i < data_.size() - 1) {
+      data_[i] = data_[i + 1]
+      i++
+    }
+    data_.popBack()
+  }
+
+  // Resize to n elements
+  fun resize(n: Int) {
+    data_.resize(n)
+  }
+
+  // Resize to n elements, filling new slots with value
+  fun resize(n: Int, value: T) {
+    data_.resize(n, value)
+  }
+
+  // Reserve capacity for at least n elements
+  fun reserve(n: Int) {
+    data_.reserve(n)
+  }
+
+  // Current allocated capacity
+  fun capacity(): Int {
+    return data_.capacity()
+  }
+
+  // Release excess capacity (resize backing store to fit size)
+  fun shrinkToFit() {
+    val n = data_.size()
+    var tmp: Array<T>
+    tmp.resize(n)
+    for (var i = 0; i < n; i++) {
+      tmp[i] = data_[i]
+    }
+    data_ = tmp
+  }
+
+  // Construct element in-place at end (same as pushBack for value types)
+  fun emplaceBack(value: T) {
+    data_.pushBack(value)
+  }
 }

@@ -1,0 +1,87 @@
+// HKE Lang Standard Library — PriorityQueue<T>
+// Max-heap (largest element at top) backed by Array<T>.
+// Requires T to support operator< for comparison.
+
+template <class T>
+class PriorityQueue {
+  private {
+    var data_: Array<T>
+
+    fun siftUp(i: Int) {
+      while (i > 0) {
+        val parent = (i - 1) / 2
+        if (data_[parent] < data_[i]) {
+          // swap
+          val tmp = data_[parent]
+          data_[parent] = data_[i]
+          data_[i] = tmp
+          i = parent
+        } else {
+          return
+        }
+      }
+    }
+
+    fun siftDown(i: Int) {
+      val n = data_.size()
+      while (true) {
+        var largest = i
+        val left = 2 * i + 1
+        val right = 2 * i + 2
+        if (left < n && data_[largest] < data_[left]) {
+          largest = left
+        }
+        if (right < n && data_[largest] < data_[right]) {
+          largest = right
+        }
+        if (largest == i) {
+          return
+        }
+        val tmp = data_[i]
+        data_[i] = data_[largest]
+        data_[largest] = tmp
+        i = largest
+      }
+    }
+  }
+
+  PriorityQueue() { }
+
+  fun push(value: T) {
+    data_.pushBack(value)
+    siftUp(data_.size() - 1)
+  }
+
+  fun pop() {
+    if (data_.isEmpty()) {
+      throw RuntimeException("PriorityQueue::pop: queue is empty")
+    }
+    val last = data_.size() - 1
+    val tmp = data_[0]
+    data_[0] = data_[last]
+    data_[last] = tmp
+    data_.popBack()
+    if (!data_.isEmpty()) {
+      siftDown(0)
+    }
+  }
+
+  fun top(): &T {
+    if (data_.isEmpty()) {
+      throw RuntimeException("PriorityQueue::top: queue is empty")
+    }
+    return data_.front()
+  }
+
+  fun size(): Int {
+    return data_.size()
+  }
+
+  fun isEmpty(): Bool {
+    return data_.isEmpty()
+  }
+
+  fun clear() {
+    data_.clear()
+  }
+}

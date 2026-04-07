@@ -1,0 +1,338 @@
+// HKE Lang Standard Library — Set<T> and MultiSet<T>
+// Ordered sets implemented as sorted arrays with binary search.
+// O(n) insert/erase, O(log n) find/contains.
+
+template <class T>
+class Set {
+  private {
+    var data_: Array<T>
+
+    // Returns index of first element >= value (binary search).
+    // Returns size() when all elements are < value.
+    fun lowerBoundIdx(value: T): Int {
+      var lo = 0
+      var hi = data_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (data_[mid] < value) {
+          lo = mid + 1
+        } else {
+          hi = mid
+        }
+      }
+      return lo
+    }
+
+    // Returns index of first element > value (binary search).
+    fun upperBoundIdx(value: T): Int {
+      var lo = 0
+      var hi = data_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (!(value < data_[mid])) {
+          lo = mid + 1
+        } else {
+          hi = mid
+        }
+      }
+      return lo
+    }
+  }
+
+  // Default constructor
+  Set() { }
+
+  // Copy constructor
+  Set(other: Set<T>) {
+    data_.resize(other.size())
+    for (var i = 0; i < other.size(); i++) {
+      data_[i] = other[i]
+    }
+  }
+
+  // Insert value if not already present, keeping the array sorted.
+  // O(n) due to element shifting.
+  fun insert(value: T) {
+    val pos = lowerBoundIdx(value)
+    // Element already exists — equality: !(a<b) && !(b<a)
+    if (pos < data_.size() && !(data_[pos] < value) && !(value < data_[pos])) {
+      return
+    }
+    // Grow by one slot, then shift elements right to open pos
+    data_.pushBack(value)
+    var i = data_.size() - 1
+    while (i > pos) {
+      data_[i] = data_[i - 1]
+      i = i - 1
+    }
+    data_[pos] = value
+  }
+
+  // Remove the element equal to value if present.
+  // O(n) due to element shifting.
+  fun erase(value: T) {
+    val pos = lowerBoundIdx(value)
+    if (pos >= data_.size()) {
+      return
+    }
+    if ((data_[pos] < value) || (value < data_[pos])) {
+      return  // not found
+    }
+    // Shift elements left over pos
+    var i = pos
+    while (i < data_.size() - 1) {
+      data_[i] = data_[i + 1]
+      i = i + 1
+    }
+    data_.popBack()
+  }
+
+  // Returns true if value is present — O(log n).
+  fun contains(value: T): Bool {
+    val pos = lowerBoundIdx(value)
+    if (pos >= data_.size()) {
+      return false
+    }
+    return !(data_[pos] < value) && !(value < data_[pos])
+  }
+
+  // Returns the index of value, or -1 if not present.
+  fun find(value: T): Int {
+    val pos = lowerBoundIdx(value)
+    if (pos >= data_.size()) {
+      return -1
+    }
+    if ((data_[pos] < value) || (value < data_[pos])) {
+      return -1
+    }
+    return pos
+  }
+
+  // Returns 0 or 1 (Set never has duplicates).
+  fun count(value: T): Int {
+    if (contains(value)) {
+      return 1
+    }
+    return 0
+  }
+
+  // Number of elements.
+  fun size(): Int {
+    return data_.size()
+  }
+
+  // Returns true if the set is empty.
+  fun isEmpty(): Bool {
+    return data_.isEmpty()
+  }
+
+  // Remove all elements.
+  fun clear() {
+    data_.clear()
+  }
+
+  // Reference to the smallest element (first in sorted order).
+  fun front(): &T {
+    return data_.front()
+  }
+
+  // Reference to the largest element (last in sorted order).
+  fun back(): &T {
+    return data_.back()
+  }
+
+  // Index of first element >= value.
+  fun lowerBound(value: T): Int {
+    return lowerBoundIdx(value)
+  }
+
+  // Index of first element > value.
+  fun upperBound(value: T): Int {
+    return upperBoundIdx(value)
+  }
+
+  // Range [lowerBound, upperBound) as a pair of indices.
+  // For Set this range is always length 0 or 1.
+  fun equalRange(value: T): Pair<Int, Int> {
+    return Pair<Int, Int>(lowerBoundIdx(value), upperBoundIdx(value))
+  }
+
+  // Indexed access (no bounds check).
+  fun operator[](index: Int): &T {
+    return data_[index]
+  }
+
+  // Iterators — delegate to the underlying array.
+  fun begin(): auto {
+    return data_.begin()
+  }
+
+  fun end(): auto {
+    return data_.end()
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+template <class T>
+class MultiSet {
+  private {
+    var data_: Array<T>
+
+    // Returns index of first element >= value (binary search).
+    fun lowerBoundIdx(value: T): Int {
+      var lo = 0
+      var hi = data_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (data_[mid] < value) {
+          lo = mid + 1
+        } else {
+          hi = mid
+        }
+      }
+      return lo
+    }
+
+    // Returns index of first element > value (binary search).
+    fun upperBoundIdx(value: T): Int {
+      var lo = 0
+      var hi = data_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (!(value < data_[mid])) {
+          lo = mid + 1
+        } else {
+          hi = mid
+        }
+      }
+      return lo
+    }
+  }
+
+  // Default constructor
+  MultiSet() { }
+
+  // Copy constructor
+  MultiSet(other: MultiSet<T>) {
+    data_.resize(other.size())
+    for (var i = 0; i < other.size(); i++) {
+      data_[i] = other[i]
+    }
+  }
+
+  // Always inserts value at the correct sorted position (duplicates allowed).
+  // O(n) due to element shifting.
+  fun insert(value: T) {
+    // Insert after all existing equal elements so equal values stay stable.
+    val pos = upperBoundIdx(value)
+    data_.pushBack(value)
+    var i = data_.size() - 1
+    while (i > pos) {
+      data_[i] = data_[i - 1]
+      i = i - 1
+    }
+    data_[pos] = value
+  }
+
+  // Remove ALL elements equal to value.
+  fun erase(value: T) {
+    val lo = lowerBoundIdx(value)
+    val hi = upperBoundIdx(value)
+    if (lo >= hi) {
+      return  // nothing to remove
+    }
+    val removeCount = hi - lo
+    // Shift everything from hi onwards left by removeCount positions
+    var i = lo
+    while (i < data_.size() - removeCount) {
+      data_[i] = data_[i + removeCount]
+      i = i + 1
+    }
+    var j = 0
+    while (j < removeCount) {
+      data_.popBack()
+      j = j + 1
+    }
+  }
+
+  // Returns true if value is present — O(log n).
+  fun contains(value: T): Bool {
+    val pos = lowerBoundIdx(value)
+    if (pos >= data_.size()) {
+      return false
+    }
+    return !(data_[pos] < value) && !(value < data_[pos])
+  }
+
+  // Returns the index of the first occurrence of value, or -1 if not present.
+  fun find(value: T): Int {
+    val pos = lowerBoundIdx(value)
+    if (pos >= data_.size()) {
+      return -1
+    }
+    if ((data_[pos] < value) || (value < data_[pos])) {
+      return -1
+    }
+    return pos
+  }
+
+  // Number of elements equal to value — O(log n).
+  fun count(value: T): Int {
+    return upperBoundIdx(value) - lowerBoundIdx(value)
+  }
+
+  // Number of elements.
+  fun size(): Int {
+    return data_.size()
+  }
+
+  // Returns true if the multiset is empty.
+  fun isEmpty(): Bool {
+    return data_.isEmpty()
+  }
+
+  // Remove all elements.
+  fun clear() {
+    data_.clear()
+  }
+
+  // Reference to the smallest element.
+  fun front(): &T {
+    return data_.front()
+  }
+
+  // Reference to the largest element.
+  fun back(): &T {
+    return data_.back()
+  }
+
+  // Index of first element >= value.
+  fun lowerBound(value: T): Int {
+    return lowerBoundIdx(value)
+  }
+
+  // Index of first element > value.
+  fun upperBound(value: T): Int {
+    return upperBoundIdx(value)
+  }
+
+  // Range [lowerBound, upperBound) as a pair of indices.
+  fun equalRange(value: T): Pair<Int, Int> {
+    return Pair<Int, Int>(lowerBoundIdx(value), upperBoundIdx(value))
+  }
+
+  // Indexed access (no bounds check).
+  fun operator[](index: Int): &T {
+    return data_[index]
+  }
+
+  // Iterators — delegate to the underlying array.
+  fun begin(): auto {
+    return data_.begin()
+  }
+
+  fun end(): auto {
+    return data_.end()
+  }
+}

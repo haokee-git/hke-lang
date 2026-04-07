@@ -1,0 +1,64 @@
+// HKE Lang Standard Library — Tuple
+// Maps to: std::tuple<...>
+// Note: HKE Lang does not yet support variadic templates.
+// Common arities are provided below as separate classes.
+
+// 2-element tuple
+template <class A, class B>
+class Tuple2 {
+  public {
+    var first: A
+    var second: B
+  }
+
+  Tuple2() { }
+  Tuple2(first: A, second: B) { }
+}
+
+// 3-element tuple
+template <class A, class B, class C>
+class Tuple3 {
+  public {
+    var first: A
+    var second: B
+    var third: C
+  }
+
+  Tuple3() { }
+  Tuple3(first: A, second: B, third: C) { }
+}
+
+// 4-element tuple
+template <class A, class B, class C, class D>
+class Tuple4 {
+  public {
+    var first: A
+    var second: B
+    var third: C
+    var fourth: D
+  }
+
+  Tuple4() { }
+  Tuple4(first: A, second: B, third: C, fourth: D) { }
+}
+
+// Factory functions
+
+template <class A, class B>
+fun makeTuple(a: A, b: B): Tuple2<A, B> { }
+
+template <class A, class B, class C>
+fun makeTuple(a: A, b: B, c: C): Tuple3<A, B, C> { }
+
+template <class A, class B, class C, class D>
+fun makeTuple(a: A, b: B, c: C, d: D): Tuple4<A, B, C, D> { }
+
+// Tie: assign tuple elements into existing variables (returns Tuple2/3/4 of references)
+template <class A, class B>
+fun tie(var &a: A, var &b: B): Tuple2<A, B> { }
+
+template <class A, class B, class C>
+fun tie(var &a: A, var &b: B, var &c: C): Tuple3<A, B, C> { }
+
+template <class A, class B, class C, class D>
+fun tie(var &a: A, var &b: B, var &c: C, var &d: D): Tuple4<A, B, C, D> { }

@@ -1,0 +1,99 @@
+// HKE Lang Standard Library — Deque<T>
+// Double-ended queue using a circular buffer over Array<T>.
+
+template <class T>
+class Deque {
+  private {
+    var data_: Array<T>
+    var head_: Int
+    var size_: Int
+
+    fun grow() {
+      val old_cap = data_.size()
+      val new_cap = old_cap * 2 + 8
+      var new_data: Array<T>
+      new_data.resize(new_cap)
+      for (var i = 0; i < size_; i++) {
+        new_data[i] = data_[(head_ + i) % old_cap]
+      }
+      data_ = new_data
+      head_ = 0
+    }
+  }
+
+  Deque() {
+    head_ = 0
+    size_ = 0
+    data_.resize(8)
+  }
+
+  fun pushBack(value: T) {
+    if (size_ == data_.size()) {
+      grow()
+    }
+    data_[(head_ + size_) % data_.size()] = value
+    size_ = size_ + 1
+  }
+
+  fun pushFront(value: T) {
+    if (size_ == data_.size()) {
+      grow()
+    }
+    head_ = (head_ - 1 + data_.size()) % data_.size()
+    data_[head_] = value
+    size_ = size_ + 1
+  }
+
+  fun popBack() {
+    if (size_ == 0) {
+      throw RuntimeException("Deque::popBack: deque is empty")
+    }
+    size_ = size_ - 1
+  }
+
+  fun popFront() {
+    if (size_ == 0) {
+      throw RuntimeException("Deque::popFront: deque is empty")
+    }
+    head_ = (head_ + 1) % data_.size()
+    size_ = size_ - 1
+  }
+
+  fun operator[](index: Int): &T {
+    return data_[(head_ + index) % data_.size()]
+  }
+
+  fun at(index: Int): &T {
+    if (index < 0 || index >= size_) {
+      throw RuntimeException("Deque::at: index out of range")
+    }
+    return data_[(head_ + index) % data_.size()]
+  }
+
+  fun front(): &T {
+    if (size_ == 0) {
+      throw RuntimeException("Deque::front: deque is empty")
+    }
+    return data_[head_]
+  }
+
+  fun back(): &T {
+    if (size_ == 0) {
+      throw RuntimeException("Deque::back: deque is empty")
+    }
+    return data_[(head_ + size_ - 1) % data_.size()]
+  }
+
+  fun size(): Int {
+    return size_
+  }
+
+  fun isEmpty(): Bool {
+    return size_ == 0
+  }
+
+  fun clear() {
+    head_ = 0
+    size_ = 0
+  }
+}

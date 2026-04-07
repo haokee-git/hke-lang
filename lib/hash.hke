@@ -1,0 +1,8 @@
+// HKE Lang Standard Library — Hash
+// Maps to: std::hash<T>
+
+template <class T>
+class Hash {
+  Hash() { }
+  fun operator()(value: T): Int { }
+}

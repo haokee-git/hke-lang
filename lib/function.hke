@@ -1,0 +1,56 @@
+// HKE Lang Standard Library — Function
+// Maps to: std::function<Sig>
+// Note: HKE Lang does not yet support variadic templates or signature-based
+// template parameters. Common arities are provided as separate classes.
+
+// Nullary function: () -> R
+template <class R>
+class Function0 {
+  Function0() { }
+
+  fun operator()(): R { }
+  fun isEmpty(): Bool { }
+}
+
+// Unary function: (A) -> R
+template <class R, class A>
+class Function1 {
+  Function1() { }
+
+  fun operator()(a: A): R { }
+  fun isEmpty(): Bool { }
+}
+
+// Binary function: (A, B) -> R
+template <class R, class A, class B>
+class Function2 {
+  Function2() { }
+
+  fun operator()(a: A, b: B): R { }
+  fun isEmpty(): Bool { }
+}
+
+// Ternary function: (A, B, C) -> R
+template <class R, class A, class B, class C>
+class Function3 {
+  Function3() { }
+
+  fun operator()(a: A, b: B, c: C): R { }
+  fun isEmpty(): Bool { }
+}
+
+// Bind a nullary function with no arguments
+template <class R>
+fun bind(func: Function0<R>): Function0<R> { }
+
+// Bind a unary function with its argument
+template <class R, class A>
+fun bind(func: Function1<R, A>, a: A): Function0<R> { }
+
+// Bind a binary function with both arguments
+template <class R, class A, class B>
+fun bind(func: Function2<R, A, B>, a: A, b: B): Function0<R> { }
+
+// Bind a binary function with its first argument (partial application)
+template <class R, class A, class B>
+fun bindFirst(func: Function2<R, A, B>, a: A): Function1<R, B> { }

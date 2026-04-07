@@ -1,0 +1,176 @@
+// HKE Lang Standard Library — Search and query algorithms
+
+import vector
+
+// Check if ALL elements satisfy pred
+template <class T, class Pred>
+fun allOf(val &container: T, pred: Pred): Bool {
+  for (val x : container) {
+    if (!pred(x)) {
+      return false
+    }
+  }
+  return true
+}
+
+// Check if ANY element satisfies pred
+template <class T, class Pred>
+fun anyOf(val &container: T, pred: Pred): Bool {
+  for (val x : container) {
+    if (pred(x)) {
+      return true
+    }
+  }
+  return false
+}
+
+// Check if NO element satisfies pred
+template <class T, class Pred>
+fun noneOf(val &container: T, pred: Pred): Bool {
+  for (val x : container) {
+    if (pred(x)) {
+      return false
+    }
+  }
+  return true
+}
+
+// Apply func to each element
+template <class T, class Func>
+fun forEach(val &container: T, func: Func) {
+  for (val x : container) {
+    func(x)
+  }
+}
+
+// Count elements equal to value
+template <class T, class V>
+fun count(val &container: T, value: V): Int {
+  var n = 0
+  for (val x : container) {
+    if (!(x < value) && !(value < x)) {
+      n = n + 1
+    }
+  }
+  return n
+}
+
+// Count elements satisfying pred
+template <class T, class Pred>
+fun countIf(val &container: T, pred: Pred): Int {
+  var n = 0
+  for (val x : container) {
+    if (pred(x)) {
+      n = n + 1
+    }
+  }
+  return n
+}
+
+// Find first element equal to value, returns its index (-1 if not found)
+// Requires indexed access: container.size() and container[i]
+template <class T, class V>
+fun find(val &container: T, value: V): Int {
+  for (var i = 0; i < container.size(); i++) {
+    if (!(container[i] < value) && !(value < container[i])) {
+      return i
+    }
+  }
+  return -1
+}
+
+// Find first element satisfying pred, returns its index (-1 if not found)
+template <class T, class Pred>
+fun findIf(val &container: T, pred: Pred): Int {
+  for (var i = 0; i < container.size(); i++) {
+    if (pred(container[i])) {
+      return i
+    }
+  }
+  return -1
+}
+
+// Find first element NOT satisfying pred, returns its index (-1 if not found)
+template <class T, class Pred>
+fun findIfNot(val &container: T, pred: Pred): Int {
+  for (var i = 0; i < container.size(); i++) {
+    if (!pred(container[i])) {
+      return i
+    }
+  }
+  return -1
+}
+
+// Binary search: true if value exists in SORTED container
+// Uses < operator; container must support size() and [i]
+template <class T, class V>
+fun binarySearch(val &container: T, value: V): Bool {
+  var lo = 0
+  var hi = container.size() - 1
+  while (lo <= hi) {
+    val mid = lo + (hi - lo) / 2
+    if (container[mid] < value) {
+      lo = mid + 1
+    } else if (value < container[mid]) {
+      hi = mid - 1
+    } else {
+      return true
+    }
+  }
+  return false
+}
+
+// Lower bound: first index where container[i] >= value in SORTED container
+template <class T, class V>
+fun lowerBound(val &container: T, value: V): Int {
+  var lo = 0
+  var hi = container.size()
+  while (lo < hi) {
+    val mid = lo + (hi - lo) / 2
+    if (container[mid] < value) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  return lo
+}
+
+// Upper bound: first index where container[i] > value in SORTED container
+template <class T, class V>
+fun upperBound(val &container: T, value: V): Int {
+  var lo = 0
+  var hi = container.size()
+  while (lo < hi) {
+    val mid = lo + (hi - lo) / 2
+    if (!(value < container[mid])) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  return lo
+}
+
+// Find first adjacent pair where pred(a[i], a[i+1]) is true
+// Returns index i, or -1 if none found
+template <class T, class Pred>
+fun adjacentFind(val &container: T, pred: Pred): Int {
+  for (var i = 0; i < container.size() - 1; i++) {
+    if (pred(container[i], container[i + 1])) {
+      return i
+    }
+  }
+  return -1
+}
+
+// Find first adjacent equal pair (using ==, i.e., !(a<b) && !(b<a))
+template <class T>
+fun adjacentFind(val &container: T): Int {
+  for (var i = 0; i < container.size() - 1; i++) {
+    if (!(container[i] < container[i + 1]) && !(container[i + 1] < container[i])) {
+      return i
+    }
+  }
+  return -1
+}

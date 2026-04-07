@@ -1,0 +1,41 @@
+// HKE Lang Standard Library — Stack<T>
+// LIFO stack backed by Array<T>.
+
+template <class T>
+class Stack {
+  private {
+    var data_: Array<T>
+  }
+
+  Stack() { }
+
+  fun push(value: T) {
+    data_.pushBack(value)
+  }
+
+  fun pop() {
+    if (data_.isEmpty()) {
+      throw RuntimeException("Stack::pop: stack is empty")
+    }
+    data_.popBack()
+  }
+
+  fun top(): &T {
+    if (data_.isEmpty()) {
+      throw RuntimeException("Stack::top: stack is empty")
+    }
+    return data_.back()
+  }
+
+  fun size(): Int {
+    return data_.size()
+  }
+
+  fun isEmpty(): Bool {
+    return data_.isEmpty()
+  }
+
+  fun clear() {
+    data_.clear()
+  }
+}

@@ -1,0 +1,40 @@
+// HKE Lang Standard Library — Iterator Utilities
+// Maps to: std::advance, std::distance, std::next, std::prev, etc.
+
+// Advance iterator by n steps (modifies in place)
+template <class Iter>
+fun advance(var &it: Iter, n: Int) { }
+
+// Distance between two iterators
+template <class Iter>
+fun distance(first: Iter, last: Iter): Int { }
+
+// Get iterator n steps ahead
+template <class Iter>
+fun next(it: Iter, n: Int): Iter { }
+
+template <class Iter>
+fun next(it: Iter): Iter { }
+
+// Get iterator n steps behind
+template <class Iter>
+fun prev(it: Iter, n: Int): Iter { }
+
+template <class Iter>
+fun prev(it: Iter): Iter { }
+
+// Get iterator to the beginning of a container
+template <class Container>
+fun begin(var &container: Container): auto { }
+
+// Get iterator to the end of a container
+template <class Container>
+fun end(var &container: Container): auto { }
+
+// Get reverse iterator to the beginning (rbegin) of a container
+template <class Container>
+fun rbegin(var &container: Container): auto { }
+
+// Get reverse iterator to the end (rend) of a container
+template <class Container>
+fun rend(var &container: Container): auto { }

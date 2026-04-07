@@ -22,6 +22,10 @@ namespace hke {
 
 Compiler::Compiler(DiagEngine& diag) : diag_(diag) {}
 
+void Compiler::set_lib_dir(const std::string& dir) {
+  lib_dir_ = dir;
+}
+
 std::string Compiler::read_file(const std::string& path) {
   std::ifstream f(path);
   if (!f.is_open()) {
@@ -61,6 +65,55 @@ static bool file_exists(const std::string& path) {
   return access(path.c_str(), F_OK) == 0;
 }
 
+std::string Compiler::try_compile_lib_import(
+    const std::vector<std::string>& path) {
+  if (lib_dir_.empty()) return "";
+
+  // Build file path: lib_dir_/a/b.hke for import a.b
+  std::string key;
+  std::string fpath = lib_dir_;
+  if (!fpath.empty() && fpath.back() != '/' && fpath.back() != '\\')
+    fpath += '/';
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (i > 0) { key += "."; fpath += '/'; }
+    key += path[i];
+    fpath += path[i];
+  }
+  fpath += ".hke";
+
+  if (!file_exists(fpath)) return "";
+  if (compiled_lib_imports_.count(key)) return "";  // already done
+  compiled_lib_imports_.insert(key);
+
+  std::string source = read_file(fpath);
+  if (source.empty()) return "";
+
+  DiagEngine lib_diag(false);  // suppress errors for lib files
+  Lexer lexer(fpath, source, lib_diag);
+  auto tokens = lexer.tokenize();
+  if (lib_diag.has_errors()) return "";
+
+  Parser parser(std::move(tokens), lib_diag, lexer.lines());
+  auto prog = parser.parse(fpath);
+  if (!prog || lib_diag.has_errors()) return "";
+
+  // Recursively process imports inside the lib file
+  std::string nested;
+  for (auto& decl : prog->decls) {
+    if (auto* imp = dynamic_cast<ImportDecl*>(decl.get())) {
+      nested += try_compile_lib_import(imp->path);
+    }
+  }
+
+  // Generate C++ (lib_mode = true: no preamble/includes)
+  std::ostringstream oss;
+  CodeGen cg(oss, lib_diag);
+  cg.set_lib_mode(true);
+  cg.generate(*prog);
+
+  return nested + oss.str();
+}
+
 std::string Compiler::transpile(const CompileOptions& opts) {
   std::string source = read_file(opts.input_file);
   if (source.empty() && diag_.has_errors()) return "";
@@ -93,6 +146,16 @@ std::string Compiler::transpile(const CompileOptions& opts) {
     cpp_path = dir + stem + "_hke_gen.cpp";
   }
 
+  // Collect inlined C++ from lib/ imports
+  std::string lib_inline;
+  if (!lib_dir_.empty()) {
+    for (auto& decl : program->decls) {
+      if (auto* imp = dynamic_cast<const ImportDecl*>(decl.get())) {
+        lib_inline += try_compile_lib_import(imp->path);
+      }
+    }
+  }
+
   // Codegen
   std::ofstream out(cpp_path);
   if (!out.is_open()) {
@@ -100,6 +163,7 @@ std::string Compiler::transpile(const CompileOptions& opts) {
     return "";
   }
   CodeGen cg(out, diag_);
+  cg.set_extra_preamble(lib_inline);
   cg.generate(*program);
   out.close();
 

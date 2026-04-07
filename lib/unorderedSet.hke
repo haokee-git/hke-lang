@@ -1,0 +1,422 @@
+// HKE Lang Standard Library — UnorderedSet<T> and UnorderedMultiset<T>
+// Hash table with separate chaining (Array<Array<T>> buckets).
+// Note: T must be convertible to Int via Int(value) for hashing.
+//       This works for Int, Long, Char, Bool.
+//       For String or custom types, provide a specialisation of Hash<T>.
+
+import pair
+import exception
+
+// ---------------------------------------------------------------------------
+// UnorderedSet<T>
+// No duplicate elements.  Amortised O(1) insert / erase / contains.
+// ---------------------------------------------------------------------------
+
+template <class T>
+class UnorderedSet {
+  private {
+    var buckets_: Array<Array<T>>
+    var size_: Int
+    var maxLoadFactor_: Float
+
+    const kInitialBuckets: Int = 16
+
+    // Maps a value to a bucket index in [0, buckets_.size()).
+    // Uses Knuth multiplicative hash to spread integer keys.
+    fun bucketIndex(value: T): Int {
+      val h = Int(value)
+      val n = buckets_.size()
+      return ((h * 2654435761 % n) + n) % n
+    }
+
+    // Reinsert all elements into a freshly sized bucket array.
+    fun doRehash(newCap: Int) {
+      var newBuckets: Array<Array<T>>
+      newBuckets.resize(newCap)
+      for (var b = 0; b < buckets_.size(); b++) {
+        for (val elem : buckets_[b]) {
+          val h = Int(elem)
+          val idx = ((h * 2654435761 % newCap) + newCap) % newCap
+          newBuckets[idx].pushBack(elem)
+        }
+      }
+      buckets_ = newBuckets
+    }
+
+    // Grow when load factor exceeds maxLoadFactor_.
+    fun maybeRehash() {
+      if (Float(size_) > Float(buckets_.size()) * maxLoadFactor_) {
+        doRehash(buckets_.size() * 2)
+      }
+    }
+  }
+
+  // Default constructor — 16 buckets, max load factor 1.0.
+  UnorderedSet() {
+    size_ = 0
+    maxLoadFactor_ = 1.0f
+    buckets_.resize(kInitialBuckets)
+  }
+
+  // Construct with a specified initial bucket count.
+  UnorderedSet(bucketCount: Int) {
+    size_ = 0
+    maxLoadFactor_ = 1.0f
+    val cap = bucketCount > 0 ? bucketCount : kInitialBuckets
+    buckets_.resize(cap)
+  }
+
+  // Copy constructor.
+  UnorderedSet(other: UnorderedSet<T>) {
+    size_ = 0
+    maxLoadFactor_ = other.maxLoadFactor()
+    buckets_.resize(other.bucketCount())
+    for (var b = 0; b < other.bucketCount(); b++) {
+      for (var i = 0; i < other.bucketSize(b); i++) {
+        val elem = other.bucketAt(b, i)
+        val h = Int(elem)
+        val n = buckets_.size()
+        val idx = ((h * 2654435761 % n) + n) % n
+        buckets_[idx].pushBack(elem)
+        size_ = size_ + 1
+      }
+    }
+  }
+
+  // Insert value if not already present.
+  // Returns true if insertion took place, false if value was already present.
+  fun insert(value: T): Bool {
+    maybeRehash()
+    val idx = bucketIndex(value)
+    for (val elem : buckets_[idx]) {
+      if (!(elem < value) && !(value < elem)) {
+        return false  // already exists
+      }
+    }
+    buckets_[idx].pushBack(value)
+    size_ = size_ + 1
+    return true
+  }
+
+  // Remove the element equal to value if present.
+  fun erase(value: T) {
+    val idx = bucketIndex(value)
+    for (var i = 0; i < buckets_[idx].size(); i++) {
+      if (!(buckets_[idx][i] < value) && !(value < buckets_[idx][i])) {
+        // Shift elements left to close the gap.
+        var j = i
+        while (j < buckets_[idx].size() - 1) {
+          buckets_[idx][j] = buckets_[idx][j + 1]
+          j = j + 1
+        }
+        buckets_[idx].popBack()
+        size_ = size_ - 1
+        return
+      }
+    }
+  }
+
+  // Returns true if value is present — average O(1).
+  fun contains(value: T): Bool {
+    val idx = bucketIndex(value)
+    for (val elem : buckets_[idx]) {
+      if (!(elem < value) && !(value < elem)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  // Returns 0 or 1 (UnorderedSet never has duplicates).
+  fun count(value: T): Int {
+    if (contains(value)) {
+      return 1
+    }
+    return 0
+  }
+
+  // Number of elements.
+  fun size(): Int {
+    return size_
+  }
+
+  // Returns true if the set is empty.
+  fun isEmpty(): Bool {
+    return size_ == 0
+  }
+
+  // Remove all elements, keep current bucket count.
+  fun clear() {
+    for (var i = 0; i < buckets_.size(); i++) {
+      buckets_[i].clear()
+    }
+    size_ = 0
+  }
+
+  // Number of buckets.
+  fun bucketCount(): Int {
+    return buckets_.size()
+  }
+
+  // Current load factor.
+  fun loadFactor(): Float {
+    return Float(size_) / Float(buckets_.size())
+  }
+
+  // Maximum allowed load factor before rehashing.
+  fun maxLoadFactor(): Float {
+    return maxLoadFactor_
+  }
+
+  // Set maximum load factor; triggers a rehash if the current load exceeds it.
+  fun setMaxLoadFactor(factor: Float) {
+    if (factor <= 0.0f) {
+      throw InvalidArgumentException("maxLoadFactor must be positive")
+    }
+    maxLoadFactor_ = factor
+    maybeRehash()
+  }
+
+  // Rehash to at least n buckets.
+  fun rehash(n: Int) {
+    val minCap = n > 0 ? n : 1
+    // Also ensure the load factor constraint is satisfied.
+    val needed = Int(Float(size_) / maxLoadFactor_) + 1
+    val cap = minCap > needed ? minCap : needed
+    if (cap != buckets_.size()) {
+      doRehash(cap)
+    }
+  }
+
+  // Reserve space for at least n elements without exceeding maxLoadFactor_.
+  fun reserve(n: Int) {
+    val cap = Int(Float(n) / maxLoadFactor_) + 1
+    if (cap > buckets_.size()) {
+      doRehash(cap)
+    }
+  }
+
+  // --- Internal helpers used by copy constructor ---
+
+  // Number of elements in bucket b.
+  fun bucketSize(b: Int): Int {
+    return buckets_[b].size()
+  }
+
+  // Element at position i within bucket b.
+  fun bucketAt(b: Int, i: Int): T {
+    return buckets_[b][i]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// UnorderedMultiset<T>
+// Duplicate elements are allowed.  Amortised O(1) insert / erase / contains.
+// ---------------------------------------------------------------------------
+
+template <class T>
+class UnorderedMultiset {
+  private {
+    var buckets_: Array<Array<T>>
+    var size_: Int
+    var maxLoadFactor_: Float
+
+    const kInitialBuckets: Int = 16
+
+    fun bucketIndex(value: T): Int {
+      val h = Int(value)
+      val n = buckets_.size()
+      return ((h * 2654435761 % n) + n) % n
+    }
+
+    fun doRehash(newCap: Int) {
+      var newBuckets: Array<Array<T>>
+      newBuckets.resize(newCap)
+      for (var b = 0; b < buckets_.size(); b++) {
+        for (val elem : buckets_[b]) {
+          val h = Int(elem)
+          val idx = ((h * 2654435761 % newCap) + newCap) % newCap
+          newBuckets[idx].pushBack(elem)
+        }
+      }
+      buckets_ = newBuckets
+    }
+
+    fun maybeRehash() {
+      if (Float(size_) > Float(buckets_.size()) * maxLoadFactor_) {
+        doRehash(buckets_.size() * 2)
+      }
+    }
+  }
+
+  // Default constructor — 16 buckets, max load factor 1.0.
+  UnorderedMultiset() {
+    size_ = 0
+    maxLoadFactor_ = 1.0f
+    buckets_.resize(kInitialBuckets)
+  }
+
+  // Construct with a specified initial bucket count.
+  UnorderedMultiset(bucketCount: Int) {
+    size_ = 0
+    maxLoadFactor_ = 1.0f
+    val cap = bucketCount > 0 ? bucketCount : kInitialBuckets
+    buckets_.resize(cap)
+  }
+
+  // Copy constructor.
+  UnorderedMultiset(other: UnorderedMultiset<T>) {
+    size_ = 0
+    maxLoadFactor_ = other.maxLoadFactor()
+    buckets_.resize(other.bucketCount())
+    for (var b = 0; b < other.bucketCount(); b++) {
+      for (var i = 0; i < other.bucketSize(b); i++) {
+        val elem = other.bucketAt(b, i)
+        val h = Int(elem)
+        val n = buckets_.size()
+        val idx = ((h * 2654435761 % n) + n) % n
+        buckets_[idx].pushBack(elem)
+        size_ = size_ + 1
+      }
+    }
+  }
+
+  // Insert value (duplicates allowed).
+  fun insert(value: T) {
+    maybeRehash()
+    val idx = bucketIndex(value)
+    buckets_[idx].pushBack(value)
+    size_ = size_ + 1
+  }
+
+  // Remove ALL elements equal to value.
+  fun erase(value: T) {
+    val idx = bucketIndex(value)
+    var i = 0
+    while (i < buckets_[idx].size()) {
+      if (!(buckets_[idx][i] < value) && !(value < buckets_[idx][i])) {
+        // Shift left to close the gap.
+        var j = i
+        while (j < buckets_[idx].size() - 1) {
+          buckets_[idx][j] = buckets_[idx][j + 1]
+          j = j + 1
+        }
+        buckets_[idx].popBack()
+        size_ = size_ - 1
+        // Do NOT increment i — re-examine position i after the shift.
+      } else {
+        i = i + 1
+      }
+    }
+  }
+
+  // Remove exactly one element equal to value.
+  fun eraseOne(value: T) {
+    val idx = bucketIndex(value)
+    for (var i = 0; i < buckets_[idx].size(); i++) {
+      if (!(buckets_[idx][i] < value) && !(value < buckets_[idx][i])) {
+        var j = i
+        while (j < buckets_[idx].size() - 1) {
+          buckets_[idx][j] = buckets_[idx][j + 1]
+          j = j + 1
+        }
+        buckets_[idx].popBack()
+        size_ = size_ - 1
+        return
+      }
+    }
+  }
+
+  // Returns true if value is present — average O(1).
+  fun contains(value: T): Bool {
+    val idx = bucketIndex(value)
+    for (val elem : buckets_[idx]) {
+      if (!(elem < value) && !(value < elem)) {
+        return true
+      }
+    }
+    return false
+  }
+
+  // Number of elements equal to value.
+  fun count(value: T): Int {
+    val idx = bucketIndex(value)
+    var cnt = 0
+    for (val elem : buckets_[idx]) {
+      if (!(elem < value) && !(value < elem)) {
+        cnt = cnt + 1
+      }
+    }
+    return cnt
+  }
+
+  // Number of elements.
+  fun size(): Int {
+    return size_
+  }
+
+  // Returns true if the multiset is empty.
+  fun isEmpty(): Bool {
+    return size_ == 0
+  }
+
+  // Remove all elements, keep current bucket count.
+  fun clear() {
+    for (var i = 0; i < buckets_.size(); i++) {
+      buckets_[i].clear()
+    }
+    size_ = 0
+  }
+
+  // Number of buckets.
+  fun bucketCount(): Int {
+    return buckets_.size()
+  }
+
+  // Current load factor.
+  fun loadFactor(): Float {
+    return Float(size_) / Float(buckets_.size())
+  }
+
+  // Maximum allowed load factor before rehashing.
+  fun maxLoadFactor(): Float {
+    return maxLoadFactor_
+  }
+
+  // Set maximum load factor; triggers a rehash if the current load exceeds it.
+  fun setMaxLoadFactor(factor: Float) {
+    if (factor <= 0.0f) {
+      throw InvalidArgumentException("maxLoadFactor must be positive")
+    }
+    maxLoadFactor_ = factor
+    maybeRehash()
+  }
+
+  // Rehash to at least n buckets.
+  fun rehash(n: Int) {
+    val minCap = n > 0 ? n : 1
+    val needed = Int(Float(size_) / maxLoadFactor_) + 1
+    val cap = minCap > needed ? minCap : needed
+    if (cap != buckets_.size()) {
+      doRehash(cap)
+    }
+  }
+
+  // Reserve space for at least n elements without exceeding maxLoadFactor_.
+  fun reserve(n: Int) {
+    val cap = Int(Float(n) / maxLoadFactor_) + 1
+    if (cap > buckets_.size()) {
+      doRehash(cap)
+    }
+  }
+
+  // --- Internal helpers used by copy constructor ---
+
+  fun bucketSize(b: Int): Int {
+    return buckets_[b].size()
+  }
+
+  fun bucketAt(b: Int, i: Int): T {
+    return buckets_[b][i]
+  }
+}

@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <set>
 #include <string>
 #include "hke/ast.hpp"
 #include "common/diag.hpp"
@@ -10,6 +11,7 @@ struct CompileOptions {
   std::string input_file;
   std::string output_file;   // binary output
   std::string trans_file;    // transpile-only output (.cpp)
+  std::string lib_path;      // override lib/ directory
   int opt_level = 0;         // 0, 1, 2, 3
   bool build_only = false;   // don't run after build
   bool trans_only = false;   // only emit C++
@@ -36,10 +38,16 @@ class Compiler {
   // Determine a default output filename (a.out, b.out, ...).
   static std::string default_output_name();
 
+  // Set the path to the lib/ directory containing HKE standard library files.
+  void set_lib_dir(const std::string& dir);
+
  private:
   DiagEngine& diag_;
+  std::string lib_dir_;
+  std::set<std::string> compiled_lib_imports_;
 
   std::string read_file(const std::string& path);
+  std::string try_compile_lib_import(const std::vector<std::string>& path);
 };
 
 }  // namespace hke

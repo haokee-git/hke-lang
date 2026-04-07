@@ -20,10 +20,15 @@ class CodeGen {
 
   void generate(const Program& prog);
 
+  void set_lib_mode(bool v) { lib_mode_ = v; }
+  void set_extra_preamble(const std::string& s) { extra_preamble_ = s; }
+
  private:
   std::ostream& out_;
   DiagEngine& diag_;
   int indent_ = 0;
+  bool lib_mode_ = false;
+  std::string extra_preamble_;
   std::unordered_set<std::string> emitted_includes_;
   std::vector<std::string> pending_tmpl_params_;  // set by gen_template_decl
 

@@ -1,0 +1,395 @@
+// HKE Lang Standard Library — Map<K,V> and MultiMap<K,V>
+// Ordered maps implemented as parallel sorted arrays.
+// Uses two synchronized arrays: keys_ and vals_.
+// Complexity: O(log n) lookup (binary search), O(n) insert/erase (shift).
+// Map<K,V>      maps to: std::map<K,V>
+// MultiMap<K,V> maps to: std::multimap<K,V>
+
+template <class K, class V>
+class Map {
+  private {
+    var keys_: Array<K>
+    var vals_: Array<V>
+
+    // Returns index of first key >= given key (standard lower-bound).
+    // Returns keys_.size() when all keys are < given key.
+    fun lowerBoundIdx(key: K): Int {
+      var lo = 0
+      var hi = keys_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (keys_[mid] < key) {
+          lo = mid + 1
+        } else {
+          hi = mid
+        }
+      }
+      return lo
+    }
+
+    // Returns index of first key > given key (standard upper-bound).
+    fun upperBoundIdx(key: K): Int {
+      var lo = 0
+      var hi = keys_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (key < keys_[mid]) {
+          hi = mid
+        } else {
+          lo = mid + 1
+        }
+      }
+      return lo
+    }
+  }
+
+  // Default constructor
+  Map() { }
+
+  // Copy constructor
+  Map(other: Map<K, V>) {
+    for (var i = 0; i < other.size(); i++) {
+      keys_.pushBack(other.keyAt(i))
+      vals_.pushBack(other.valueAt(i))
+    }
+  }
+
+  // Insert or update: if key exists update its value; otherwise insert in sorted order.
+  // O(n) due to element shifting.
+  fun insert(key: K, value: V) {
+    val pos = lowerBoundIdx(key)
+    if (pos < keys_.size() && !(keys_[pos] < key) && !(key < keys_[pos])) {
+      vals_[pos] = value
+      return
+    }
+    // Append a slot then shift right to open pos.
+    keys_.pushBack(key)
+    vals_.pushBack(value)
+    var i = keys_.size() - 1
+    while (i > pos) {
+      keys_[i] = keys_[i - 1]
+      vals_[i] = vals_[i - 1]
+      i--
+    }
+    keys_[pos] = key
+    vals_[pos] = value
+  }
+
+  // Remove the element with the given key (no-op if not found).
+  // O(n) due to element shifting.
+  fun erase(key: K) {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size() || (keys_[pos] < key) || (key < keys_[pos])) {
+      return
+    }
+    var i = pos
+    while (i < keys_.size() - 1) {
+      keys_[i] = keys_[i + 1]
+      vals_[i] = vals_[i + 1]
+      i++
+    }
+    keys_.popBack()
+    vals_.popBack()
+  }
+
+  // Remove element at sorted index pos; throws OutOfRangeException if out of range.
+  fun eraseAt(pos: Int) {
+    if (pos < 0 || pos >= keys_.size()) {
+      throw OutOfRangeException("Map::eraseAt: index out of range")
+    }
+    var i = pos
+    while (i < keys_.size() - 1) {
+      keys_[i] = keys_[i + 1]
+      vals_[i] = vals_[i + 1]
+      i++
+    }
+    keys_.popBack()
+    vals_.popBack()
+  }
+
+  // Find element with given key; returns its sorted index, or -1 if not found.
+  fun find(key: K): Int {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size() || (keys_[pos] < key) || (key < keys_[pos])) {
+      return -1
+    }
+    return pos
+  }
+
+  // Returns true if the map contains key (O(log n)).
+  fun contains(key: K): Bool {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size()) { return false }
+    return !(keys_[pos] < key) && !(key < keys_[pos])
+  }
+
+  // Returns 0 or 1 (Map never has duplicate keys).
+  fun count(key: K): Int {
+    if (contains(key)) { return 1 }
+    return 0
+  }
+
+  // Returns reference to value for key; throws RuntimeException if not found.
+  fun get(key: K): &V {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size() || (keys_[pos] < key) || (key < keys_[pos])) {
+      throw RuntimeException("Map::get: key not found")
+    }
+    return vals_[pos]
+  }
+
+  // Access element by key; throws RuntimeException if not found.
+  // Use insert() + get() separately if you need insert-on-access behaviour.
+  fun operator[](key: K): &V {
+    return get(key)
+  }
+
+  // Access element by key; throws OutOfRangeException if not found.
+  fun at(key: K): &V {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size() || (keys_[pos] < key) || (key < keys_[pos])) {
+      throw OutOfRangeException("Map::at: key not found")
+    }
+    return vals_[pos]
+  }
+
+  // Returns value for key, or defaultVal if not found (does not insert).
+  fun getOrDefault(key: K, defaultVal: V): V {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size() || (keys_[pos] < key) || (key < keys_[pos])) {
+      return defaultVal
+    }
+    return vals_[pos]
+  }
+
+  // Index of first key >= given key.
+  fun lowerBound(key: K): Int {
+    return lowerBoundIdx(key)
+  }
+
+  // Index of first key > given key.
+  fun upperBound(key: K): Int {
+    return upperBoundIdx(key)
+  }
+
+  // Pair of indices [lowerBound, upperBound) for the key.
+  // For Map the range has length 0 (not found) or 1 (found).
+  fun equalRange(key: K): Pair<Int, Int> {
+    return makePair(lowerBoundIdx(key), upperBoundIdx(key))
+  }
+
+  // Key at sorted index i (no bounds check).
+  fun keyAt(index: Int): &K {
+    return keys_[index]
+  }
+
+  // Value at sorted index i (no bounds check).
+  fun valueAt(index: Int): &V {
+    return vals_[index]
+  }
+
+  // Number of elements.
+  fun size(): Int {
+    return keys_.size()
+  }
+
+  // Returns true if the map contains no elements.
+  fun isEmpty(): Bool {
+    return keys_.isEmpty()
+  }
+
+  // Remove all elements.
+  fun clear() {
+    keys_.clear()
+    vals_.clear()
+  }
+
+  // Iterators delegate to the underlying keys array.
+  // Range-for iterates over keys in sorted order.
+  fun begin(): auto {
+    return keys_.begin()
+  }
+
+  fun end(): auto {
+    return keys_.end()
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+// MultiMap<K,V>: like Map<K,V> but allows duplicate keys.
+// insert() always inserts a new entry even when the key already exists.
+// Duplicate keys are kept in insertion order within their sorted group.
+
+template <class K, class V>
+class MultiMap {
+  private {
+    var keys_: Array<K>
+    var vals_: Array<V>
+
+    // Returns index of first key >= given key.
+    fun lowerBoundIdx(key: K): Int {
+      var lo = 0
+      var hi = keys_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (keys_[mid] < key) {
+          lo = mid + 1
+        } else {
+          hi = mid
+        }
+      }
+      return lo
+    }
+
+    // Returns index of first key > given key.
+    fun upperBoundIdx(key: K): Int {
+      var lo = 0
+      var hi = keys_.size()
+      while (lo < hi) {
+        val mid = lo + (hi - lo) / 2
+        if (key < keys_[mid]) {
+          hi = mid
+        } else {
+          lo = mid + 1
+        }
+      }
+      return lo
+    }
+  }
+
+  // Default constructor
+  MultiMap() { }
+
+  // Copy constructor
+  MultiMap(other: MultiMap<K, V>) {
+    for (var i = 0; i < other.size(); i++) {
+      keys_.pushBack(other.keyAt(i))
+      vals_.pushBack(other.valueAt(i))
+    }
+  }
+
+  // Always inserts a new key-value pair in sorted order (duplicates allowed).
+  // New entries with the same key are appended after all existing entries for that key.
+  // O(n) due to element shifting.
+  fun insert(key: K, value: V) {
+    val pos = upperBoundIdx(key)
+    keys_.pushBack(key)
+    vals_.pushBack(value)
+    var i = keys_.size() - 1
+    while (i > pos) {
+      keys_[i] = keys_[i - 1]
+      vals_[i] = vals_[i - 1]
+      i--
+    }
+    keys_[pos] = key
+    vals_[pos] = value
+  }
+
+  // Remove ALL elements with the given key.
+  fun erase(key: K) {
+    val lo = lowerBoundIdx(key)
+    val hi = upperBoundIdx(key)
+    if (lo >= hi) { return }
+    val removeCount = hi - lo
+    var i = lo
+    while (i < keys_.size() - removeCount) {
+      keys_[i] = keys_[i + removeCount]
+      vals_[i] = vals_[i + removeCount]
+      i++
+    }
+    var j = 0
+    while (j < removeCount) {
+      keys_.popBack()
+      vals_.popBack()
+      j++
+    }
+  }
+
+  // Remove a single element at sorted index pos.
+  fun eraseAt(pos: Int) {
+    if (pos < 0 || pos >= keys_.size()) {
+      throw OutOfRangeException("MultiMap::eraseAt: index out of range")
+    }
+    var i = pos
+    while (i < keys_.size() - 1) {
+      keys_[i] = keys_[i + 1]
+      vals_[i] = vals_[i + 1]
+      i++
+    }
+    keys_.popBack()
+    vals_.popBack()
+  }
+
+  // Returns the sorted index of the first element with the given key, or -1 if not found.
+  fun find(key: K): Int {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size() || (keys_[pos] < key) || (key < keys_[pos])) {
+      return -1
+    }
+    return pos
+  }
+
+  // Returns true if the multimap contains at least one entry with key.
+  fun contains(key: K): Bool {
+    val pos = lowerBoundIdx(key)
+    if (pos >= keys_.size()) { return false }
+    return !(keys_[pos] < key) && !(key < keys_[pos])
+  }
+
+  // Returns the number of elements with the given key — O(log n).
+  fun count(key: K): Int {
+    return upperBoundIdx(key) - lowerBoundIdx(key)
+  }
+
+  // Index of first key >= given key.
+  fun lowerBound(key: K): Int {
+    return lowerBoundIdx(key)
+  }
+
+  // Index of first key > given key.
+  fun upperBound(key: K): Int {
+    return upperBoundIdx(key)
+  }
+
+  // Pair of indices [lowerBound, upperBound) spanning all entries for key.
+  fun equalRange(key: K): Pair<Int, Int> {
+    return makePair(lowerBoundIdx(key), upperBoundIdx(key))
+  }
+
+  // Key at sorted index i (no bounds check).
+  fun keyAt(index: Int): &K {
+    return keys_[index]
+  }
+
+  // Value at sorted index i (no bounds check).
+  fun valueAt(index: Int): &V {
+    return vals_[index]
+  }
+
+  // Number of elements.
+  fun size(): Int {
+    return keys_.size()
+  }
+
+  // Returns true if the multimap contains no elements.
+  fun isEmpty(): Bool {
+    return keys_.isEmpty()
+  }
+
+  // Remove all elements.
+  fun clear() {
+    keys_.clear()
+    vals_.clear()
+  }
+
+  // Iterators delegate to the underlying keys array.
+  // Range-for iterates over keys in sorted order.
+  fun begin(): auto {
+    return keys_.begin()
+  }
+
+  fun end(): auto {
+    return keys_.end()
+  }
+}

@@ -1,12 +1,22 @@
 // HKE Lang Standard Library — I/O
-// NOTE: print and println are compiler built-ins.
-// They are directly translated to std::cout in the generated C++ code.
+// print and println are compiler built-ins translated to std::cout.
 
-// Print without newline, supports string interpolation
+// Print without newline
 fun print(s: String) { }
 
-// Print with newline, supports string interpolation
+// Print with newline
 fun println(s: String) { }
 
 // Print only a newline
 fun println() { }
+
+// Read a line from stdin
+fun readLine(): String { }
+
+// Read a value from stdin
+template <class T>
+fun read(): T { }
+
+// Print to stderr
+fun eprint(s: String) { }
+fun eprintln(s: String) { }
