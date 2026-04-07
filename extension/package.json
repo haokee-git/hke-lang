@@ -12,9 +12,7 @@
     "Linters",
     "Snippets"
   ],
-  "activationEvents": [
-    "onLanguage:hke"
-  ],
+  "activationEvents": [],
   "main": "./out/extension.js",
   "contributes": {
     "languages": [
@@ -32,6 +30,12 @@
         "path": "./syntaxes/hke.tmLanguage.json"
       }
     ],
+    "snippets": [
+      {
+        "language": "hke",
+        "path": "./snippets/hke.json"
+      }
+    ],
     "commands": [
       {
         "command": "hke.run",
@@ -40,11 +44,27 @@
       },
       {
         "command": "hke.build",
-        "title": "HKE: Build File"
+        "title": "HKE: Build File",
+        "icon": "$(tools)"
       },
       {
         "command": "hke.transpile",
-        "title": "HKE: Transpile to C++"
+        "title": "HKE: Transpile to C++",
+        "icon": "$(export)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "hke.run",
+        "key": "ctrl+shift+r",
+        "mac": "cmd+shift+r",
+        "when": "editorLangId == hke"
+      },
+      {
+        "command": "hke.build",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "editorLangId == hke"
       }
     ],
     "menus": {
@@ -53,6 +73,28 @@
           "command": "hke.run",
           "when": "resourceExtname == .hke",
           "group": "navigation"
+        },
+        {
+          "command": "hke.build",
+          "when": "resourceExtname == .hke",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "hke.run",
+          "when": "resourceExtname == .hke",
+          "group": "hke"
+        },
+        {
+          "command": "hke.build",
+          "when": "resourceExtname == .hke",
+          "group": "hke"
+        },
+        {
+          "command": "hke.transpile",
+          "when": "resourceExtname == .hke",
+          "group": "hke"
         }
       ]
     },

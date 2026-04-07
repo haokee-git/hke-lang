@@ -1,0 +1,160 @@
+{
+  "Function": {
+    "prefix": "fun",
+    "body": [
+      "fun ${1:name}(${2:params}): ${3:Void} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Function declaration"
+  },
+  "Val variable": {
+    "prefix": "val",
+    "body": "val ${1:name}: ${2:Type} = ${0}",
+    "description": "Immutable variable"
+  },
+  "Var variable": {
+    "prefix": "var",
+    "body": "var ${1:name}: ${2:Type} = ${0}",
+    "description": "Mutable variable"
+  },
+  "Class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:Name} {",
+      "\t${1:Name}(${2:params}) {",
+      "\t\t${0}",
+      "\t}",
+      "}"
+    ],
+    "description": "Class declaration"
+  },
+  "Class extends": {
+    "prefix": "classe",
+    "body": [
+      "class ${1:Name} extends ${2:Base} {",
+      "\t${1:Name}(${3:params}) {",
+      "\t\tsuper(${4:args})",
+      "\t\t${0}",
+      "\t}",
+      "}"
+    ],
+    "description": "Class with inheritance"
+  },
+  "Interface": {
+    "prefix": "interface",
+    "body": [
+      "interface ${1:Name} {",
+      "\tfun ${2:method}(${3:params}): ${4:Void}",
+      "}"
+    ],
+    "description": "Interface declaration"
+  },
+  "Template class": {
+    "prefix": "tclass",
+    "body": [
+      "template <class ${1:T}>",
+      "class ${2:Name} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Template class"
+  },
+  "Template function": {
+    "prefix": "tfun",
+    "body": [
+      "template <class ${1:T}>",
+      "fun ${2:name}(${3:x}: ${1:T}): ${4:T} {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Template function"
+  },
+  "If": {
+    "prefix": "if",
+    "body": [
+      "if (${1:condition}) {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "If statement"
+  },
+  "If-else": {
+    "prefix": "ife",
+    "body": [
+      "if (${1:condition}) {",
+      "\t${2}",
+      "} else {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "If-else statement"
+  },
+  "For loop": {
+    "prefix": "for",
+    "body": [
+      "for (var ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "For loop"
+  },
+  "Range-for loop": {
+    "prefix": "forin",
+    "body": [
+      "for (val ${1:item} : ${2:collection}) {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Range-for loop"
+  },
+  "While loop": {
+    "prefix": "while",
+    "body": [
+      "while (${1:condition}) {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "While loop"
+  },
+  "Try-catch": {
+    "prefix": "try",
+    "body": [
+      "try {",
+      "\t${1}",
+      "} catch (${2:e}: ${3:Exception}) {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Try-catch block"
+  },
+  "Import": {
+    "prefix": "import",
+    "body": "import ${0}",
+    "description": "Import statement"
+  },
+  "Main function": {
+    "prefix": "main",
+    "body": [
+      "fun main() {",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Main function"
+  },
+  "Println": {
+    "prefix": "println",
+    "body": "println(\"${0}\")",
+    "description": "Print line"
+  },
+  "Enum": {
+    "prefix": "enum",
+    "body": [
+      "enum ${1:Name} {",
+      "\t${2:Value1},",
+      "\t${0}",
+      "}"
+    ],
+    "description": "Enum declaration"
+  }
+}

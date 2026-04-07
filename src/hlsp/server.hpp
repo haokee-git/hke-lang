@@ -2,12 +2,14 @@
 #include <functional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include "hlsp/json.hpp"
 
 namespace hke::lsp {
 
 using json::ValuePtr;
 using json::Object;
+using json::Array;
 
 // LSP request/notification handler type
 using Handler = std::function<ValuePtr(const ValuePtr& params)>;
@@ -17,6 +19,14 @@ struct DocumentState {
   std::string uri;
   std::string text;
   int version = 0;
+};
+
+// A symbol collected from an AST walk
+struct SymbolInfo {
+  std::string name;
+  std::string kind;    // "function", "class", "interface", "enum", "variable", "method"
+  int line = 0;        // 1-indexed
+  int col  = 0;        // 1-indexed
 };
 
 class LspServer {
@@ -71,6 +81,28 @@ class LspServer {
 
   // Helper: get document text
   std::string get_text(const std::string& uri) const;
+
+  // Helper: split text into lines
+  static std::vector<std::string> split_lines(const std::string& text);
+
+  // Helper: extract word at (line0, col0) (0-indexed)
+  static std::string word_at(const std::vector<std::string>& lines,
+                             int line0, int col0);
+
+  // Helper: find all word-boundary occurrences of 'word' in 'text'
+  // Returns (line0, col0) pairs (0-indexed)
+  static std::vector<std::pair<int,int>> find_occurrences(
+      const std::vector<std::string>& lines, const std::string& word);
+
+  // Helper: build symbol table by parsing a document
+  static std::vector<SymbolInfo> build_symbol_table(const std::string& text);
+
+  // Helper: make a Location JSON object
+  static ValuePtr make_location(const std::string& uri, int line0, int col0,
+                                int end_col0);
+
+  // Helper: make a Range JSON object
+  static ValuePtr make_range(int line0, int col0, int end_line0, int end_col0);
 };
 
 }  // namespace hke::lsp
