@@ -1,0 +1,63 @@
+// Error test: operators applied to incompatible types
+// Expected: various type-mismatch errors
+
+fun main() {
+  val s = "hello"
+  val n = 42
+  val f = 3.14
+  val b = true
+
+  // ── Arithmetic on strings ─────────────────────────────────────────────
+
+  // Error 1: String * Int  (multiplication not defined for String)
+  val bad1 = s * n
+
+  // Error 2: String - String  (subtraction not defined for String)
+  val bad2 = s - "world"
+
+  // Error 3: String / Int
+  val bad3 = s / n
+
+  // OK: String + String is concatenation
+  val ok1 = s + " world"
+
+  // ── Bitwise on floating-point ─────────────────────────────────────────
+
+  // Error 4: Float << Int  (bitwise shift requires integers)
+  val bad4 = f << 2
+
+  // Error 5: Double & Int  (bitwise AND requires integers)
+  val bad5 = f & n
+
+  // Error 6: Float | Float
+  val bad6 = f | f
+
+  // OK: Int & Int is fine
+  val ok2 = n & 0xff
+
+  // ── Arithmetic on Bool ────────────────────────────────────────────────
+
+  // Error 7: Bool + Int  (arithmetic on Bool not allowed)
+  val bad7 = b + n
+
+  // Error 8: Bool * Bool
+  val bad8 = b * b
+
+  // OK: logical operators on Bool are fine
+  val ok3 = b && true
+
+  // ── Increment/decrement on non-numeric ───────────────────────────────
+
+  // Error 9: String++
+  var mutable_str = "hi"
+  mutable_str++
+
+  // Error 10: unary - on String
+  val bad10 = -s
+
+  // Error 11: bitwise ~ on Float
+  val bad11 = ~f
+
+  // OK: -n is valid negation
+  val ok4 = -n
+}

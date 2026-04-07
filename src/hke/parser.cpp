@@ -157,11 +157,15 @@ std::unique_ptr<VarDecl> Parser::parse_var_decl(VarKind kind) {
   decl->loc = peek().loc;
   advance();  // consume val/var/const
 
-  // Parse one or more var entries: name [: Type] [= init]
+  // Parse one or more var entries: [&] name [: Type] [= init]
   do {
     VarEntry entry;
     entry.loc = peek().loc;
     entry.kind = kind;
+    if (check(TokenKind::kAmp)) {   // optional & before the name
+      entry.is_ref = true;
+      advance();
+    }
     entry.name = expect(TokenKind::kIdent, "variable name").text;
     if (match(TokenKind::kColon)) {
       entry.type = parse_type_ref();
@@ -871,8 +875,61 @@ ExprPtr Parser::parse_unary() {
   return parse_postfix();
 }
 
+bool Parser::looks_like_generic_call() const {
+  // Current pos is at '<'. Scan forward for a balanced '>' followed by '('.
+  size_t i = pos_ + 1;
+  int depth = 1;
+  while (i < tokens_.size() && !tokens_[i].is_eof()) {
+    TokenKind k = tokens_[i].kind;
+    if (k == TokenKind::kLt) {
+      depth++;
+    } else if (k == TokenKind::kGt) {
+      depth--;
+      if (depth == 0) {
+        // Check if '(' follows '>'
+        return (i + 1 < tokens_.size() &&
+                tokens_[i + 1].kind == TokenKind::kLParen);
+      }
+    } else if (k == TokenKind::kEof || k == TokenKind::kSemicolon ||
+               k == TokenKind::kRBrace || k == TokenKind::kLBrace) {
+      return false;
+    }
+    ++i;
+  }
+  return false;
+}
+
 ExprPtr Parser::parse_postfix() {
   auto expr = parse_primary();
+
+  // Handle generic type instantiation: TypeName<T1,T2>(args)
+  // Only when the callee is an uppercase identifier (type naming convention)
+  if (auto* id = dynamic_cast<IdentExpr*>(expr.get())) {
+    if (!id->name.empty() && std::isupper((unsigned char)id->name[0]) &&
+        check(TokenKind::kLt) && looks_like_generic_call()) {
+      SourceLoc gloc = peek().loc;
+      advance();  // consume '<'
+      std::vector<TypeRefPtr> type_args;
+      if (!check(TokenKind::kGt)) {
+        type_args.push_back(parse_type_ref());
+        while (match(TokenKind::kComma))
+          type_args.push_back(parse_type_ref());
+      }
+      expect(TokenKind::kGt, "closing '>' in generic call");
+      // Now expect '('
+      if (check(TokenKind::kLParen)) {
+        advance();
+        auto call = std::make_unique<CallExpr>();
+        call->loc = gloc;
+        call->callee = std::move(expr);
+        call->type_args = std::move(type_args);
+        if (!check(TokenKind::kRParen)) call->args = parse_arg_list();
+        expect(TokenKind::kRParen);
+        expr = std::move(call);
+      }
+    }
+  }
+
   while (true) {
     SourceLoc loc = peek().loc;
     if (match(TokenKind::kDot)) {
@@ -946,7 +1003,6 @@ ExprPtr Parser::parse_lambda() {
 
   // Parse params: a, b -> body or just -> body or just body
   // Check if there's a '->' to determine if params exist
-  size_t save_pos = pos_;
   bool has_params = false;
   // Scan ahead for '->'
   {

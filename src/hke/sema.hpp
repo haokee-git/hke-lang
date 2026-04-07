@@ -115,12 +115,14 @@ class Scope {
 
 class Sema {
  public:
-  explicit Sema(DiagEngine& diag);
+  explicit Sema(DiagEngine& diag,
+                const std::vector<std::string>& lines = {});
 
   void analyze(Program& prog);
 
  private:
   DiagEngine& diag_;
+  const std::vector<std::string>& lines_;
   std::unique_ptr<Scope> global_scope_;
   Scope* current_scope_;
   TypePtr current_return_type_;  // return type of enclosing function
@@ -164,6 +166,18 @@ class Sema {
   TypePtr analyze_string_lit(StringLitExpr& expr);
 
   TypePtr resolve_type_ref(const TypeRef& ref);
+
+  // Source line helper for diagnostics
+  std::string src_line(const SourceLoc& loc) const;
+
+  // Compile-time constant check (for const declarations)
+  bool is_compile_time_constant(const Expr& expr) const;
+
+  // Operator type compatibility checks
+  bool op_valid_for_types(BinaryOp op, TypePtr lhs, TypePtr rhs,
+                          std::string& err_msg) const;
+  bool unary_valid_for_type(UnaryOp op, TypePtr t,
+                             std::string& err_msg) const;
 
   // Implicit conversion check
   bool is_convertible(TypePtr from, TypePtr to) const;

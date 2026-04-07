@@ -1,0 +1,32 @@
+// Error test: const initialized with non-compile-time values
+// Expected: errors for runtime-value const, success for literal consts
+
+fun getN(): Int {
+  return 42
+}
+
+fun main() {
+  var runtime = 5
+
+  // OK: plain integer literal
+  const kA: Int = 100
+
+  // OK: compile-time arithmetic on literals
+  const kB: Int = 10 * 10 + 5
+
+  // OK: reference to another const
+  const kC: Int = kA + 1
+
+  // Error 1: initialized from a runtime variable
+  const kBad1: Int = runtime
+
+  // Error 2: initialized from a function call (not constexpr)
+  const kBad2: Int = getN()
+
+  // Error 3: const initialized from a runtime expression
+  const kBad3: Int = runtime * 2 + 1
+
+  // Error 4: attempt to assign to const after declaration
+  const kFixed: Int = 7
+  kFixed = 8
+}

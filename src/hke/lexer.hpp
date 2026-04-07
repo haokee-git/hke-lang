@@ -32,7 +32,7 @@ class Lexer {
   bool match(char c);
 
   // Location
-  SourceLoc loc() const;
+  SourceLoc loc() const;                
 
   // Skip whitespace and comments
   void skip_whitespace_and_comments();

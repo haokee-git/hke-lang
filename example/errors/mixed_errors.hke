@@ -1,0 +1,33 @@
+// Error test: multiple error kinds in one file
+// Expected: all errors reported without stopping at the first
+
+const kMax: Int = 1000
+const kMin: Int = 0
+
+fun clamp(val x: Int, val lo: Int, val hi: Int): Int {
+  if (x < lo) { return lo }
+  if (x > hi) { return hi }
+  return x
+}
+
+fun main() {
+  // val reassignment
+  val limit = kMax
+  limit = 500          // Error: cannot assign to val
+
+  // const with runtime init
+  var n = 10
+  const kN: Int = n    // Error: const must be compile-time
+
+  // Operator on incompatible types
+  val s = "data"
+  val bad = s * 3      // Error: operator * on String and Int
+
+  // Bitwise on float
+  val pi = 3.14159
+  val shifted = pi >> 1  // Error: bitwise on Float
+
+  // OK code that should still compile (errors are non-fatal for analysis)
+  val result = clamp(n, kMin, kMax)
+  println("result = ${result}")
+}

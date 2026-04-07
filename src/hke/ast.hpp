@@ -167,6 +167,7 @@ struct ImportDecl : Decl {
 struct VarEntry {
   SourceLoc loc;
   VarKind kind;
+  bool is_ref = false;    // & modifier: val &a = b (reference binding)
   std::string name;
   TypeRefPtr type;        // optional explicit type
   ExprPtr init;           // optional initializer

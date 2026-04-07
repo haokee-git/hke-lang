@@ -35,7 +35,7 @@ void DiagEngine::emit(DiagLevel level, const SourceLoc& loc,
   const char* reset = use_color_ ? ansi::kReset : "";
   const char* bold  = use_color_ ? ansi::kBold  : "";
   const char* lc    = level_color(level);
-  const char* dim   = use_color_ ? ansi::kDim : "";
+  const char* dim   = use_color_ ? ansi::kDim : ""; (void)dim;
   const char* blue  = use_color_ ? ansi::kBoldCyan : "";
 
   // Location prefix: "file:line:col: "

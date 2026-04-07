@@ -1,11 +1,25 @@
-#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
+#include <cstdlib>
 #include "hke/compiler.hpp"
 #include "common/diag.hpp"
 
-namespace fs = std::filesystem;
+#ifdef _WIN32
+#include <io.h>
+#include <windows.h>
+#define F_OK 0
+#define access _access
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
+#else
+#include <unistd.h>
+#endif
+
+static bool file_exists(const std::string& path) {
+  return access(path.c_str(), F_OK) == 0;
+}
 
 static void print_version() {
   const char* bold  = "\033[1m";
@@ -13,12 +27,11 @@ static void print_version() {
   const char* reset = "\033[0m";
   std::cout << bold << "hke" << reset << " " << cyan << "0.1.0" << reset
             << "\n"
-            << "HKE Lang Compiler — https://github.com/haokee-git/hke-lang\n";
+            << "HKE Lang Compiler\n";
 }
 
 static void print_help(const char* prog) {
   const char* bold  = "\033[1m";
-  const char* cyan  = "\033[1;36m";
   const char* green = "\033[1;32m";
   const char* reset = "\033[0m";
 
@@ -61,12 +74,21 @@ static void print_status(const std::string& label, const std::string& msg) {
             << " " << msg << "\n";
 }
 
-int main(int argc, char* argv[]) {
-  // Enable ANSI on Windows 10+
+static void enable_ansi() {
 #ifdef _WIN32
-  // Best-effort: set console mode for ANSI
-  system(""); // Trick to enable VT on Windows
+  HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+  HANDLE hErr = GetStdHandle(STD_ERROR_HANDLE);
+  DWORD mode = 0;
+  if (GetConsoleMode(hOut, &mode))
+    SetConsoleMode(hOut, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+  mode = 0;
+  if (GetConsoleMode(hErr, &mode))
+    SetConsoleMode(hErr, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 #endif
+}
+
+int main(int argc, char* argv[]) {
+  enable_ansi();
 
   if (argc < 2) {
     print_help(argv[0]);
@@ -92,8 +114,9 @@ int main(int argc, char* argv[]) {
       opts.run_after  = false;
     } else if (a == "-o" || a == "--output") {
       if (i + 1 < args.size()) {
-        if (opts.trans_only) opts.trans_file = args[++i];
-        else                 opts.output_file = args[++i];
+        ++i;
+        if (opts.trans_only) opts.trans_file  = args[i];
+        else                 opts.output_file = args[i];
       } else {
         std::cerr << "error: -o requires a filename\n";
         return 1;
@@ -118,7 +141,7 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  if (!fs::exists(opts.input_file)) {
+  if (!file_exists(opts.input_file)) {
     std::cerr << "\033[1;31merror\033[0m: file not found: "
               << opts.input_file << "\n";
     return 1;
@@ -134,7 +157,6 @@ int main(int argc, char* argv[]) {
   hke::DiagEngine diag(true);
   hke::Compiler compiler(diag);
 
-  // Transpile
   std::cerr << "\n";
   print_status("Compiling", opts.input_file);
   std::string cpp_file = compiler.transpile(opts);
@@ -151,7 +173,6 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  // Compile to binary
   if (opts.output_file.empty()) {
     opts.output_file = hke::Compiler::default_output_name();
   }
@@ -159,10 +180,7 @@ int main(int argc, char* argv[]) {
   print_status("Linking  ", opts.output_file);
   bool ok = compiler.compile_cpp(cpp_file, opts.output_file, opts.opt_level);
 
-  // Clean up temp .cpp if not transpile mode
-  if (!opts.trans_only) {
-    fs::remove(cpp_file);
-  }
+  std::remove(cpp_file.c_str());
 
   if (!ok) {
     std::cerr << "\n\033[1;31merror\033[0m: compilation failed\n";
@@ -173,8 +191,7 @@ int main(int argc, char* argv[]) {
 
   if (opts.run_after && !opts.build_only) {
     std::cerr << "\n";
-    int exit_code = compiler.run_binary(
-        fs::absolute(opts.output_file).string());
+    int exit_code = compiler.run_binary(opts.output_file);
     std::cerr << "\n\033[2mProcess exited with code " << exit_code
               << "\033[0m\n";
     return exit_code;

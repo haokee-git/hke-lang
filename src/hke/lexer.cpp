@@ -333,6 +333,32 @@ Token Lexer::lex_string(SourceLoc start) {
     if (peek() == '\\') {
       advance();
       if (!at_end()) raw += parse_escape(advance());
+    } else if (peek() == '$' && peek(1) == '{') {
+      // String interpolation block: consume until matching }
+      // Nested " inside are consumed without ending the outer string.
+      raw += advance();  // '$'
+      raw += advance();  // '{'
+      int depth = 1;
+      while (!at_end() && depth > 0) {
+        char c = peek();
+        if (c == '{') {
+          depth++;
+          raw += advance();
+        } else if (c == '}') {
+          depth--;
+          raw += advance();
+        } else if (c == '"') {
+          // Nested string literal inside ${}
+          raw += advance();  // opening "
+          while (!at_end() && peek() != '"') {
+            if (peek() == '\\') { raw += advance(); if (!at_end()) raw += advance(); }
+            else raw += advance();
+          }
+          if (!at_end()) raw += advance();  // closing "
+        } else {
+          raw += advance();
+        }
+      }
     } else {
       raw += advance();
     }

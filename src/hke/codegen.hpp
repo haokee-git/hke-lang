@@ -25,6 +25,7 @@ class CodeGen {
   DiagEngine& diag_;
   int indent_ = 0;
   std::unordered_set<std::string> emitted_includes_;
+  std::vector<std::string> pending_tmpl_params_;  // set by gen_template_decl
 
   // ── Helpers ────────────────────────────────────────────────────────────
   void emit(const std::string& s);
@@ -36,6 +37,7 @@ class CodeGen {
   // ── Include management ─────────────────────────────────────────────────
   void emit_include(const std::string& header);
   void emit_stdlib_includes(const Program& prog);
+  void emit_preamble_helpers();
   StdlibMapping get_stdlib_mapping(const std::vector<std::string>& path) const;
 
   // ── Type conversion ────────────────────────────────────────────────────
@@ -84,9 +86,15 @@ class CodeGen {
   std::string gen_params(const std::vector<Param>& params);
   std::string gen_template_params(const std::vector<std::string>& params);
 
+  // Forward declaration helpers
+  void emit_fun_forward_decl(const FunDecl& decl);
+
   // Special built-in function handling
   bool is_print_call(const CallExpr& expr, bool* newline) const;
   std::string gen_print_call(const CallExpr& expr, bool newline);
+
+  // Type name → is a HKE primitive scalar
+  bool is_primitive_type_name(const std::string& name) const;
 };
 
 }  // namespace hke

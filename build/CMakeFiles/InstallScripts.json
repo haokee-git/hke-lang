@@ -1,0 +1,10 @@
+{
+	"InstallScripts" : 
+	[
+		"D:/hke-lang/build/cmake_install.cmake",
+		"D:/hke-lang/build/src/cmake_install.cmake",
+		"D:/hke-lang/build/src/hke/cmake_install.cmake",
+		"D:/hke-lang/build/src/hlsp/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

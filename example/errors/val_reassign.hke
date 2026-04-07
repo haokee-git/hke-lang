@@ -1,0 +1,32 @@
+// Error test: attempting to reassign val variables
+// Expected: multiple "cannot assign to val variable" errors
+
+fun main() {
+  val x = 10
+  val name = "Alice"
+  val flag = true
+
+  // Error 1: direct reassignment
+  x = 20
+
+  // Error 2: compound assignment
+  x += 5
+
+  // Error 3: multiply-assign
+  x *= 2
+
+  // Error 4: pre-increment
+  ++x
+
+  // Error 5: post-decrement
+  x--
+
+  // Error 6: reassign a val string
+  name = "Bob"
+
+  // OK: var variables may be reassigned
+  var counter = 0
+  counter = 1
+  counter += 10
+  counter++
+}

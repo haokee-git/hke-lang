@@ -94,6 +94,9 @@ class Parser {
 
   bool is_var_decl_start() const;
   VarKind current_var_kind() const;
+  // Returns true if current pos is '<' and it looks like generic type args
+  // followed by '(' — used to disambiguate 'Type<T>()' from comparisons.
+  bool looks_like_generic_call() const;
 };
 
 }  // namespace hke
