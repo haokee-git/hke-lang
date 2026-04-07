@@ -1,6 +1,8 @@
 // HKE Lang Standard Library — Min/max functions
 // Maps to: std::min, std::max, std::minmax, std::min_element, etc.
 
+import pair
+
 // Return the smaller of two values
 template <class T>
 fun min(a: T, b: T): T { }

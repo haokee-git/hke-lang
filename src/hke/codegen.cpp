@@ -136,32 +136,36 @@ void CodeGen::generate(const Program& prog) {
     }
   }
 
-  // Forward-declare classes (so cross-referencing classes compile)
-  for (auto& decl : prog.decls) {
-    if (auto* cd = dynamic_cast<const ClassDecl*>(decl.get())) {
-      if (cd->template_params.empty()) {
-        emit_line("class " + cd->name + ";");
-      }
-    }
-  }
-
-  // Forward-declare all non-main free functions so that call-before-definition
-  // is legal (HKE allows any definition order, like Kotlin).
-  for (auto& decl : prog.decls) {
-    if (auto* fd = dynamic_cast<const FunDecl*>(decl.get())) {
-      if (fd->name != "main") emit_fun_forward_decl(*fd);
-    } else if (auto* td = dynamic_cast<const TemplateDecl*>(decl.get())) {
-      if (td->inner) {
-        if (auto* fd = dynamic_cast<const FunDecl*>(td->inner.get())) {
-          // Emit a template forward declaration
-          pending_tmpl_params_ = td->params;
-          emit_fun_forward_decl(*fd);
-          pending_tmpl_params_.clear();
+  // In lib mode, lib files are inlined in dependency order (deepest imports
+  // first), so forward declarations are unnecessary and can cause problems
+  // when a function return type references a class defined in the same file.
+  if (!lib_mode_) {
+    // Forward-declare classes (so cross-referencing classes compile)
+    for (auto& decl : prog.decls) {
+      if (auto* cd = dynamic_cast<const ClassDecl*>(decl.get())) {
+        if (cd->template_params.empty()) {
+          emit_line("class " + cd->name + ";");
         }
       }
     }
+
+    // Forward-declare all non-main free functions so that call-before-definition
+    // is legal (HKE allows any definition order, like Kotlin).
+    for (auto& decl : prog.decls) {
+      if (auto* fd = dynamic_cast<const FunDecl*>(decl.get())) {
+        if (fd->name != "main") emit_fun_forward_decl(*fd);
+      } else if (auto* td = dynamic_cast<const TemplateDecl*>(decl.get())) {
+        if (td->inner) {
+          if (auto* fd = dynamic_cast<const FunDecl*>(td->inner.get())) {
+            pending_tmpl_params_ = td->params;
+            emit_fun_forward_decl(*fd);
+            pending_tmpl_params_.clear();
+          }
+        }
+      }
+    }
+    emit_line("");
   }
-  emit_line("");
 
   // Generate all declarations
   for (auto& decl : prog.decls) {

@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <iostream>
+#include <filesystem>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -17,6 +18,8 @@
 #else
 #include <unistd.h>
 #endif
+
+namespace fs = std::filesystem;
 
 namespace hke {
 
@@ -66,20 +69,48 @@ static bool file_exists(const std::string& path) {
 }
 
 std::string Compiler::try_compile_lib_import(
-    const std::vector<std::string>& path) {
+    const std::vector<std::string>& path, bool star) {
   if (lib_dir_.empty()) return "";
 
-  // Build file path: lib_dir_/a/b.hke for import a.b
-  std::string key;
-  std::string fpath = lib_dir_;
-  if (!fpath.empty() && fpath.back() != '/' && fpath.back() != '\\')
-    fpath += '/';
+  // Build the directory/file path from the import path segments
+  std::string base = lib_dir_;
+  if (!base.empty() && base.back() != '/' && base.back() != '\\')
+    base += '/';
   for (size_t i = 0; i < path.size(); ++i) {
-    if (i > 0) { key += "."; fpath += '/'; }
-    key += path[i];
-    fpath += path[i];
+    if (i > 0) base += '/';
+    base += path[i];
   }
-  fpath += ".hke";
+
+  // Wildcard import: import pkg.*  — compile all .hke files in the directory
+  if (star) {
+    std::string result;
+    fs::path dir(base);
+    if (!fs::is_directory(dir)) return "";
+    // Sort entries for deterministic order
+    std::vector<fs::path> entries;
+    for (auto& entry : fs::directory_iterator(dir)) {
+      if (entry.path().extension() == ".hke") {
+        entries.push_back(entry.path());
+      }
+    }
+    std::sort(entries.begin(), entries.end());
+    for (auto& ep : entries) {
+      // Build sub-path for key tracking
+      std::string fname = ep.stem().string();
+      auto sub_path = path;
+      sub_path.push_back(fname);
+      result += try_compile_lib_import(sub_path, false);
+    }
+    return result;
+  }
+
+  std::string fpath = base + ".hke";
+  // Build a key from the path segments
+  std::string key;
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (i > 0) key += ".";
+    key += path[i];
+  }
 
   if (!file_exists(fpath)) return "";
   if (compiled_lib_imports_.count(key)) return "";  // already done
@@ -101,7 +132,7 @@ std::string Compiler::try_compile_lib_import(
   std::string nested;
   for (auto& decl : prog->decls) {
     if (auto* imp = dynamic_cast<ImportDecl*>(decl.get())) {
-      nested += try_compile_lib_import(imp->path);
+      nested += try_compile_lib_import(imp->path, imp->star);
     }
   }
 
@@ -151,7 +182,7 @@ std::string Compiler::transpile(const CompileOptions& opts) {
   if (!lib_dir_.empty()) {
     for (auto& decl : program->decls) {
       if (auto* imp = dynamic_cast<const ImportDecl*>(decl.get())) {
-        lib_inline += try_compile_lib_import(imp->path);
+        lib_inline += try_compile_lib_import(imp->path, imp->star);
       }
     }
   }

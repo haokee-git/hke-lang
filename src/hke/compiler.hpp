@@ -47,7 +47,8 @@ class Compiler {
   std::set<std::string> compiled_lib_imports_;
 
   std::string read_file(const std::string& path);
-  std::string try_compile_lib_import(const std::vector<std::string>& path);
+  std::string try_compile_lib_import(const std::vector<std::string>& path,
+                                      bool star = false);
 };
 
 }  // namespace hke

@@ -101,7 +101,10 @@ function registerCommands(context) {
 function runHkeCommand(hkePath, args, label) {
     const terminal = vscode.window.createTerminal(`HKE: ${label}`);
     terminal.show();
-    terminal.sendText(`"${hkePath}" ${args.map((a) => `"${a}"`).join(' ')}`);
+    // Use & (call operator) so PowerShell treats the quoted string as a
+    // command to execute rather than a string expression.
+    const quotedArgs = args.map((a) => `"${a.replace(/"/g, '\\"')}"`).join(' ');
+    terminal.sendText(`& "${hkePath}" ${quotedArgs}`);
 }
 function deactivate() {
     return client?.stop();

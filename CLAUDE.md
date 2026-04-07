@@ -97,10 +97,16 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 - ✅ 函数默认参数只在前向声明中出现，定义中不重复
 - ✅ `catch` 子句使用非 const 引用，允许调用非 const 方法（如 `what()`）
 - ✅ `__hke_Array` 添加 `empty()` 别名（兼容 `Vector::empty()` 调用链）
+- ✅ LSP 服务器：go-to-definition、references、rename、completion（含文档符号）、hover、formatting 全部实现
+- ✅ VS Code 扩展：snippets、keybindings、上下文菜单按钮、.vsix 打包
+- ✅ `import algo.*` 通配符导入（自动枚举并导入目录下所有 .hke 文件）
+- ✅ lib 模式代码生成不再生成函数前向声明（避免返回类型未定义错误）
+- ✅ VS Code 扩展在 PowerShell 中正确调用 hke（使用 `&` 调用运算符）
 
 ### 待完成 / 已知问题
 
-- LSP 服务器功能尚未完整实现（静态检查、自动补全等）
+- ⬜ LSP 自动补全：改进上下文感知（区分 `.` 成员访问补全、作用域内变量、方法等）
+- ⬜ LSP 静态检查：扩展语义分析，覆盖更多类型错误（函数调用参数匹配、类型不兼容等）
 
 ---
 
