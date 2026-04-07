@@ -186,7 +186,7 @@ std::unique_ptr<FunDecl> Parser::parse_fun_decl(
   decl->template_params = tmpl_params;
   advance();  // consume 'fun'
 
-  // operator overloads: fun operator[](...)
+  // operator overloads: fun operator[](...)  fun operator()(...) etc.
   if (check(TokenKind::kOperator)) {
     advance();
     decl->is_operator = true;
@@ -195,6 +195,11 @@ std::unique_ptr<FunDecl> Parser::parse_fun_decl(
       advance();
       expect(TokenKind::kRBracket);
       decl->op_symbol = "[]";
+    } else if (check(TokenKind::kLParen)) {
+      // fun operator()(...) — functor call operator
+      advance();
+      expect(TokenKind::kRParen);
+      decl->op_symbol = "()";
     } else {
       decl->op_symbol = peek().text;
       advance();
@@ -943,6 +948,13 @@ ExprPtr Parser::parse_postfix() {
       me->loc = loc; me->is_arrow = true;
       me->object = std::move(expr);
       me->member = expect(TokenKind::kIdent, "after '->'").text;
+      expr = std::move(me);
+    } else if (match(TokenKind::kColonColon)) {
+      // Scope resolution: EnumName::Value or Namespace::Name
+      auto me = std::make_unique<MemberExpr>();
+      me->loc = loc; me->is_scope = true;
+      me->object = std::move(expr);
+      me->member = expect(TokenKind::kIdent, "after '::'").text;
       expr = std::move(me);
     } else if (check(TokenKind::kLParen)) {
       // Function call

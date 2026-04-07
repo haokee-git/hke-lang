@@ -127,6 +127,7 @@ struct MemberExpr : Expr {
   ExprPtr object;
   std::string member;
   bool is_arrow = false;  // -> vs .
+  bool is_scope = false;  // :: scope resolution (e.g. EnumName::Value)
 };
 
 struct IndexExpr : Expr {

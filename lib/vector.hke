@@ -1,6 +1,8 @@
 // HKE Lang Standard Library — Vector<T>
 // A dynamic array implemented using the Array<T> primitive.
 
+import exception
+
 template <class T>
 class Vector {
   private {
@@ -21,7 +23,7 @@ class Vector {
   }
 
   // Copy constructor
-  Vector(other: Vector<T>) {
+  Vector(var &other: Vector<T>) {
     data_.resize(other.size())
     for (var i = 0; i < other.size(); i++) {
       data_[i] = other[i]

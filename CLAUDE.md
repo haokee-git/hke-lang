@@ -84,13 +84,23 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 - `io.hke` — print/println/readLine
 - `types.hke` — 内置类型文档
 
+### 已解决问题（2026-04-07）
+
+- ✅ `fun operator()(...)` 语法（仿函数调用运算符）解析器已支持
+- ✅ 构造函数代码生成：`void ClassName()` → `ClassName()`
+- ✅ `this.member` → `this->member`
+- ✅ `super(...)` 构造函数调用 → 成员初始化列表
+- ✅ 嵌套模板参数与外层模板参数冲突问题（在 `gen_class_decl` 中清除 `pending_tmpl_params_`）
+- ✅ 接口多重继承钻石问题（使用 `virtual public` 继承接口）
+- ✅ `::` 作用域解析运算符（枚举值访问，如 `ErrorCode::kNotFound`）
+- ✅ `val` 参数不再生成 `const`（与局部变量一致，不可变性由 HKE sema 保证）
+- ✅ 函数默认参数只在前向声明中出现，定义中不重复
+- ✅ `catch` 子句使用非 const 引用，允许调用非 const 方法（如 `what()`）
+- ✅ `__hke_Array` 添加 `empty()` 别名（兼容 `Vector::empty()` 调用链）
+
 ### 待完成 / 已知问题
 
-- `fun operator()(...)` 语法（仿函数调用运算符）解析器尚不支持
-- 构造函数代码生成：`void ClassName()` 应生成为 `ClassName()` 而非 `void ClassName()`
-- `this.member` 应生成为 `this->member`
-- `super(...)` 构造函数调用需生成为成员初始化列表
-- import 导入的 lib 代码中，嵌套模板参数与外层模板参数冲突问题
+- LSP 服务器功能尚未完整实现（静态检查、自动补全等）
 
 ---
 

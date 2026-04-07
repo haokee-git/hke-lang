@@ -31,6 +31,7 @@ class CodeGen {
   std::string extra_preamble_;
   std::unordered_set<std::string> emitted_includes_;
   std::vector<std::string> pending_tmpl_params_;  // set by gen_template_decl
+  std::vector<std::string> current_class_bases_;  // set by gen_class_decl
 
   // ── Helpers ────────────────────────────────────────────────────────────
   void emit(const std::string& s);
@@ -89,6 +90,7 @@ class CodeGen {
 
   // ── Param helpers ──────────────────────────────────────────────────────
   std::string gen_params(const std::vector<Param>& params);
+  std::string gen_params_no_defaults(const std::vector<Param>& params);
   std::string gen_template_params(const std::vector<std::string>& params);
 
   // Forward declaration helpers

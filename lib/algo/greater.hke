@@ -5,18 +5,24 @@
 template <class T>
 class Greater {
   Greater() { }
-  fun operator()(a: T, b: T): Bool { }
+  fun operator()(a: T, b: T): Bool {
+    return a > b
+  }
 }
 
 // Less-than comparator (default; for ascending sort)
 template <class T>
 class Less {
   Less() { }
-  fun operator()(a: T, b: T): Bool { }
+  fun operator()(a: T, b: T): Bool {
+    return a < b
+  }
 }
 
 template <class T>
 class EqualTo {
   EqualTo() { }
-  fun operator()(a: T, b: T): Bool { }
+  fun operator()(a: T, b: T): Bool {
+    return a == b
+  }
 }

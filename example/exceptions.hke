@@ -11,7 +11,7 @@ enum ErrorCode {
 fun safeAt(v: Vector<Int>, index: Int): Int {
   try {
     return v.at(index)
-  } catch (e: outOfRangeException) {
+  } catch (e: OutOfRangeException) {
     println("Error: ${e.what()}")
     return -1
   }

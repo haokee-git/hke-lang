@@ -195,6 +195,7 @@ void CodeGen::emit_preamble_helpers() {
   emit_line("  const T& operator[](int i) const { return d_[i]; }");
   emit_line("  int size() const { return (int)d_.size(); }");
   emit_line("  bool isEmpty() const { return d_.empty(); }");
+  emit_line("  bool empty() const { return d_.empty(); }");  // alias
   emit_line("  void clear() { d_.clear(); }");
   emit_line("  void pushBack(const T& v) { d_.push_back(v); }");
   emit_line("  void pushBack(T&& v) { d_.push_back(std::move(v)); }");
@@ -218,6 +219,22 @@ void CodeGen::emit_preamble_helpers() {
   emit_line("};");
 }
 
+// Generate parameter list without default values (used in definitions when
+// the forward declaration already declared the defaults).
+std::string CodeGen::gen_params_no_defaults(
+    const std::vector<Param>& params) {
+  std::string s;
+  for (size_t i = 0; i < params.size(); ++i) {
+    if (i > 0) s += ", ";
+    const auto& p = params[i];
+    std::string type_str = p.type ? type_to_cpp(*p.type) : "auto";
+    if (p.is_ref) type_str += "&";
+    s += type_str + " " + p.name;
+    // No default_val — defaults are in the forward declaration
+  }
+  return s;
+}
+
 void CodeGen::emit_fun_forward_decl(const FunDecl& decl) {
   const auto& tmpl = !decl.template_params.empty() ? decl.template_params
                                                     : pending_tmpl_params_;
@@ -227,6 +244,7 @@ void CodeGen::emit_fun_forward_decl(const FunDecl& decl) {
 
   std::string fname = decl.is_operator ? "operator" + decl.op_symbol
                                        : decl.name;
+  // Forward declaration carries default argument values; definition must not.
   emit_line(ret + " " + fname + "(" + gen_params(decl.params) + ");");
 }
 
@@ -299,9 +317,9 @@ std::string CodeGen::gen_params(const std::vector<Param>& params) {
     const auto& p = params[i];
     std::string type_str = p.type ? type_to_cpp(*p.type) : "auto";
     if (p.is_ref) type_str += "&";
-    std::string qual;
-    if (p.kind == VarKind::kVal) qual = "const ";
-    s += qual + type_str + " " + p.name;
+    // val = immutable binding enforced by HKE sema, not C++ const.
+    // Adding C++ const prevents calling non-const methods on val params.
+    s += type_str + " " + p.name;
     if (p.default_val) {
       s += " = " + gen_expr(*p.default_val);
     }
@@ -312,22 +330,14 @@ std::string CodeGen::gen_params(const std::vector<Param>& params) {
 void CodeGen::gen_fun_decl(const FunDecl& decl, const std::string& class_name,
                             bool is_interface_member) {
   bool is_main = (decl.name == "main" && class_name.empty());
+  bool is_ctor = (!class_name.empty() && decl.name == class_name &&
+                  !decl.is_operator);
 
   // Template prefix: use pending (from outer TemplateDecl) or own params
   const auto& tmpl = !decl.template_params.empty() ? decl.template_params
                                                     : pending_tmpl_params_;
   if (!tmpl.empty()) {
     emit(ind() + gen_template_params(tmpl));
-  }
-
-  // Return type
-  std::string ret;
-  if (is_main) {
-    ret = "int";
-  } else if (decl.return_type) {
-    ret = type_to_cpp(*decl.return_type);
-  } else {
-    ret = "void";
   }
 
   // Qualifier for interface pure virtual
@@ -344,7 +354,64 @@ void CodeGen::gen_fun_decl(const FunDecl& decl, const std::string& class_name,
     fname = decl.name;
   }
 
-  emit(prefix + ret + " " + fname + "(" + gen_params(decl.params) + ")");
+  if (is_ctor) {
+    // Constructor: no return type
+    // Scan body for a leading super() call to emit as initializer list
+    std::string init_list;
+    size_t super_stmt_idx = SIZE_MAX;
+    for (size_t i = 0; i < decl.body.size(); ++i) {
+      auto* es = dynamic_cast<const ExprStmt*>(decl.body[i].get());
+      if (es && es->expr) {
+        auto* sup = dynamic_cast<const SuperExpr*>(es->expr.get());
+        if (sup && sup->member.empty()) {
+          // Found super(args) — use first base class name
+          if (!current_class_bases_.empty()) {
+            std::string args;
+            for (size_t j = 0; j < sup->args.size(); ++j) {
+              if (j > 0) args += ", ";
+              if (sup->args[j]) args += gen_expr(*sup->args[j]);
+            }
+            init_list = " : " + current_class_bases_[0] + "(" + args + ")";
+          }
+          super_stmt_idx = i;
+          break;
+        }
+      }
+    }
+
+    emit(prefix + fname + "(" + gen_params_no_defaults(decl.params) + ")" + init_list);
+    if (decl.body.empty()) {
+      emit_line(" {}");
+      emit_line();
+      return;
+    }
+    emit_line(" {");
+    indent();
+    for (size_t i = 0; i < decl.body.size(); ++i) {
+      if (i == super_stmt_idx) continue;
+      if (decl.body[i]) gen_stmt(*decl.body[i]);
+    }
+    dedent();
+    emit_line(ind() + "}");
+    emit_line();
+    return;
+  }
+
+  // Return type (non-constructor)
+  std::string ret;
+  if (is_main) {
+    ret = "int";
+  } else if (decl.return_type) {
+    ret = type_to_cpp(*decl.return_type);
+  } else {
+    ret = "void";
+  }
+
+  // Definitions must not repeat default argument values (they're in the
+  // forward declaration). operator() is implicitly const for functors.
+  std::string const_suffix = (decl.op_symbol == "()") ? " const" : "";
+  emit(prefix + ret + " " + fname + "(" +
+       gen_params_no_defaults(decl.params) + ")" + const_suffix);
 
   if (is_interface_member && decl.body.empty()) {
     emit_line(" = 0;");
@@ -375,6 +442,10 @@ void CodeGen::gen_class_decl(const ClassDecl& decl) {
   if (!tmpl.empty()) {
     emit(gen_template_params(tmpl));
   }
+  // Template prefix already emitted for the class; clear pending_tmpl_params_
+  // so member functions inside this class don't re-emit template<T> (they
+  // already inherit T from the enclosing class template).
+  pending_tmpl_params_.clear();
 
   emit("class " + decl.name);
 
@@ -386,10 +457,15 @@ void CodeGen::gen_class_decl(const ClassDecl& decl) {
     first_base = false;
   };
   for (auto& b : decl.bases)  emit_base(b, "public");
-  for (auto& i : decl.ifaces) emit_base(i, "public");
+  // Interfaces use virtual inheritance to resolve diamond problems
+  for (auto& i : decl.ifaces) emit_base(i, "virtual public");
 
   emit_line(" {");
+  // Store bases so constructor codegen can emit initializer lists for super()
+  auto saved_bases = current_class_bases_;
+  current_class_bases_ = decl.bases;
   gen_class_body(decl.members, decl.name, false);
+  current_class_bases_ = saved_bases;
   emit_line("};");
   emit_line();
 }
@@ -690,7 +766,8 @@ void CodeGen::gen_try_catch(const TryCatchStmt& stmt) {
   dedent();
   for (auto& c : stmt.catches) {
     std::string type_str = c.type ? type_to_cpp(*c.type) : "std::exception";
-    emit_line(ind() + "} catch (const " + type_str + "& " + c.var_name + ") {");
+    // Use non-const reference so non-const methods like what() can be called
+    emit_line(ind() + "} catch (" + type_str + "& " + c.var_name + ") {");
     indent();
     if (c.body) {
       if (auto* b = dynamic_cast<const BlockStmt*>(c.body.get())) {
@@ -1029,7 +1106,14 @@ std::string CodeGen::gen_call(const CallExpr& expr) {
 
 std::string CodeGen::gen_member(const MemberExpr& expr) {
   std::string obj = expr.object ? gen_expr(*expr.object) : "";
-  std::string sep = expr.is_arrow ? "->" : ".";
+  // HKE uses dot for member access (this.x), but C++ requires -> for pointers.
+  // "this" in C++ is a pointer, so this.x must become this->x.
+  bool obj_is_this = expr.object &&
+                     dynamic_cast<const ThisExpr*>(expr.object.get()) != nullptr;
+  std::string sep;
+  if (expr.is_scope)       sep = "::";
+  else if (expr.is_arrow || obj_is_this) sep = "->";
+  else                     sep = ".";
   // Convert HKE camelCase method names to C++ equivalents
   // e.g., pushBack -> push_back, at -> at (same)
   std::string member = expr.member;

@@ -1,32 +1,53 @@
 // HKE Lang Standard Library — Exceptions
-// Maps to: std::exception hierarchy
 
 class Exception {
+  private {
+    var message_: String
+  }
+
   Exception() { }
-  Exception(message: String) { }
-  fun what(): String { }
+
+  Exception(msg: String) {
+    this.message_ = msg
+  }
+
+  fun what(): String {
+    return message_
+  }
 }
 
 class RuntimeException extends Exception {
-  RuntimeException(message: String) { }
+  RuntimeException(msg: String) {
+    super(msg)
+  }
 }
 
 class OutOfRangeException extends Exception {
-  OutOfRangeException(message: String) { }
+  OutOfRangeException(msg: String) {
+    super(msg)
+  }
 }
 
 class InvalidArgumentException extends Exception {
-  InvalidArgumentException(message: String) { }
+  InvalidArgumentException(msg: String) {
+    super(msg)
+  }
 }
 
 class OverflowException extends Exception {
-  OverflowException(message: String) { }
+  OverflowException(msg: String) {
+    super(msg)
+  }
 }
 
 class UnderflowException extends Exception {
-  UnderflowException(message: String) { }
+  UnderflowException(msg: String) {
+    super(msg)
+  }
 }
 
 class NullPointerException extends Exception {
-  NullPointerException(message: String) { }
+  NullPointerException(msg: String) {
+    super(msg)
+  }
 }
