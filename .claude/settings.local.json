@@ -1,36 +1,11 @@
 {
   "permissions": {
     "allow": [
+      "Bash",
       "Read(//mnt/d/**)",
-      "Bash(git -C \"D:/hke-lang\" status)",
-      "Bash(git -C \"/d/hke-lang\" status)",
-      "Bash(git -C \"D:/hke-lang\" add CMakeLists.txt example/ extension/ lib/ src/ CLAUDE.md)",
-      "Bash(git:*)",
-      "Bash(\"D:/Program Files/CMake/bin/cmake.exe\" -S . -B build -G \"MinGW Makefiles\")",
-      "Bash(\"D:/Program Files/CMake/bin/cmake.exe\" --build build --target hke)",
-      "Bash(\"D:/Program Files/CMake/bin/cmake.exe\" --build build --target hlsp)",
-      "Bash(build/bin/hke.exe -t example/hello.hke -o /tmp/hello_test.cpp)",
       "Read(//tmp/**)",
       "Read(//c/Windows/Temp/**)",
-      "Bash(build/bin/hke.exe example/hello.hke -o hello_test.out)",
-      "Bash(ls \"D:/hke-lang/\"*.out \"D:/hke-lang/\"*.exe)",
-      "Bash(cmd /c \"hello_test.out\")",
-      "Bash(cmd /c \"hello_test.out.exe\")",
-      "Bash(build/bin/hke.exe example/hello.hke)",
-      "Bash(build/bin/hke.exe example/control_flow.hke)",
-      "Bash(build/bin/hke.exe example/functions.hke)",
-      "Bash(cmake --build build)",
-      "Bash(\"/c/Program Files \\(x86\\)/mingw64/bin/mingw32-make.exe\" -C build)",
-      "Bash(build/bin/hke.exe example/variables.hke)",
-      "Bash(build/bin/hke.exe -t example/variables.hke -o /tmp/vars.cpp)",
-      "Read(//c/Users/YLXXL~1/AppData/Local/Temp/**)",
-      "Bash(build/bin/hke.exe -t example/functions.hke -o /tmp/funcs.cpp)",
-      "Bash(build/bin/hke.exe example/errors/val_reassign.hke)",
-      "Bash(build/bin/hke.exe example/errors/const_noncomptime.hke)",
-      "Bash(build/bin/hke.exe example/errors/operator_types.hke)",
-      "Bash(build/bin/hke.exe /tmp/ref_test.hke)",
-      "Bash(g++ -std=c++17 -O0 -Isrc -o build/hke src/hke/main.cpp src/hke/lexer.cpp src/hke/parser.cpp src/hke/sema.cpp src/hke/codegen.cpp src/hke/compiler.cpp src/common/diag.cpp)",
-      "Bash(build/hke design/hke-lang-sample.hke)"
+      "Read(//c/Users/YLXXL~1/AppData/Local/Temp/**)"
     ]
   }
 }
