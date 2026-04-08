@@ -10,7 +10,7 @@ HKE Lang 包含多个工具：
 - HKE Lang 的 LSP 语言服务器
 - HKE Lang 的 VS Code 语法解析拓展包和 LSP 静态检查、自动补全拓展包
 
-本机 GGC 版本为 8.1.0，这也是 HKE Lang 需要支持的最低版本。你可以从环境变量中找到它。
+本机 GCC 版本为 8.1.0，这也是 HKE Lang 需要支持的最低版本。你可以从环境变量中找到它。
 
 HKE Lang 的运行必须依靠 GCC（且必须在环境变量当中），否则会报错。
 
@@ -18,12 +18,41 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 
 ## 项目架构
 
-- `bin/`：包含 `hke`（编译器和转换器）、`hlsp`（LSP 语言服务器）。均为 CLI 程序，拥有精美的、类似 Rust 编译器的友好输出。
+- `bin/`：包含 `hke.exe`（编译器和转换器）、`hlsp.exe`（LSP 语言服务器）。均为 CLI 程序，拥有精美的、类似 Rust 编译器的友好输出。
 - `design/`：包含语言本身语法和 CLI 工具的具体设计。实现前必须仔细阅读。
 - `example/`：完成代码之后，在此文件夹当中编写严格的测试代码。
 - `extension/`：HKE Lang 的语法解析、IntelliSense 和编译运行的 VS Code 拓展。
+- `hke-lang/`：**最终可发布程序文件夹**（由 `scripts/dist.sh` 生成，已加入 .gitignore）。包含 `hke.exe`、`hlsp.exe`、`lib/`、`.vsix`。
 - `lib/`：使用 HKE Lang 编写的标准库，类似 C++。
+- `scripts/`：构建和发布脚本。
 - `src/`：HKE Lang 源代码，C++ 语言。
+
+## 构建与发布
+
+### 编译
+
+```bash
+cmake --build build/          # 编译 hke 和 hlsp（build/ 目录由 cmake 生成）
+```
+
+### 组装发布包
+
+```bash
+bash scripts/dist.sh          # 完整构建 + 打包 vsix + 生成 hke-lang/ 发布目录
+bash scripts/dist.sh --no-ext # 跳过 VS Code 扩展打包
+scripts\dist.bat              # Windows cmd 等效脚本
+```
+
+发布目录结构：
+```
+hke-lang/
+├── hke.exe
+├── hlsp.exe
+├── lib/            （标准库 .hke 文件）
+└── hke-lang-*.vsix
+```
+
+`hke.exe` 和 `hlsp.exe` 自动探测 lib 路径（同级 `lib/` → `HKE_LIB_DIR` 环境变量 → `--lib-path` 参数）。
 
 ## 具体设计
 
@@ -31,7 +60,7 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 
 ---
 
-## 当前实现状态（2026-04-07）
+## 当前实现状态（2026-04-08）
 
 ### 编译器核心（`src/hke/`）
 
@@ -39,7 +68,7 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 - **Parser**：完整语法分析，支持所有语言特性（模板、类、接口、继承、运算符重载、lambda、range-for、try/catch 等）
 - **Sema**：语义分析，含 `val`/`const` 不可变性检查、运算符类型检查、未定义标识符警告
 - **CodeGen**：代码生成，HKE → C++17，支持 `__hke_Array<T>` 原语、字符串插值（`__hke::tostr`）、前向声明
-- **Compiler**：完整编译流水线；实现了 `import` 导入解析（自动在 `lib/` 下查找 `.hke` 文件并内联编译结果）；支持 `--lib-path` 参数和 `HKE_LIB_DIR` 环境变量
+- **Compiler**：完整编译流水线；实现了 `import` 导入解析（自动在 `lib/` 下查找 `.hke` 文件并内联编译结果）；支持 `--lib-path` 参数和 `HKE_LIB_DIR` 环境变量；目录枚举使用 Win32/POSIX API（规避 GCC 8.1.0 `<filesystem>` bug）
 
 ### 类型系统
 
@@ -84,7 +113,21 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 - `io.hke` — print/println/readLine
 - `types.hke` — 内置类型文档
 
-### 已解决问题（2026-04-07）
+### LSP 服务器（`src/hlsp/`）
+
+- go-to-definition（F12 / Ctrl+单击）：先搜索当前文件，再递归搜索所有已导入的库文件（含传递依赖），返回对应 `.hke` 文件中的位置
+- references、rename、completion、hover、documentSymbol、formatting 全部实现
+- 自动探测 lib 目录（`HKE_LIB_DIR` → `./lib/` → exe 相对路径），支持 `--lib-path` 参数覆盖
+- 使用 Win32/POSIX API 替代 `std::filesystem`（规避 GCC 8.1.0 bug）
+
+### VS Code 扩展（`extension/`）
+
+- 语法高亮、snippets、keybindings、上下文菜单按钮
+- LSP 客户端：自动启动 `hlsp`，支持 `hke.libPath` 配置项（传递给 hlsp 的 `--lib-path`）
+- 配置项：`hke.executablePath`、`hke.lspPath`、`hke.libPath`
+- `.vsix` 打包：`extension/hke-lang-0.1.0.vsix`
+
+### 已解决问题
 
 - ✅ `fun operator()(...)` 语法（仿函数调用运算符）解析器已支持
 - ✅ 构造函数代码生成：`void ClassName()` → `ClassName()`
@@ -97,11 +140,12 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 - ✅ 函数默认参数只在前向声明中出现，定义中不重复
 - ✅ `catch` 子句使用非 const 引用，允许调用非 const 方法（如 `what()`）
 - ✅ `__hke_Array` 添加 `empty()` 别名（兼容 `Vector::empty()` 调用链）
-- ✅ LSP 服务器：go-to-definition、references、rename、completion（含文档符号）、hover、formatting 全部实现
-- ✅ VS Code 扩展：snippets、keybindings、上下文菜单按钮、.vsix 打包
 - ✅ `import algo.*` 通配符导入（自动枚举并导入目录下所有 .hke 文件）
 - ✅ lib 模式代码生成不再生成函数前向声明（避免返回类型未定义错误）
 - ✅ VS Code 扩展在 PowerShell 中正确调用 hke（使用 `&` 调用运算符）
+- ✅ LSP go-to-definition 支持跳转到库文件中的定义（F12 / Ctrl+单击）
+- ✅ GCC 8.1.0 `<filesystem>` 兼容性修复（改用 Win32/POSIX API）
+- ✅ `scripts/dist.sh` / `scripts/dist.bat` 自动化构建和发布
 
 ### 待完成 / 已知问题
 
@@ -110,6 +154,10 @@ HKE Lang 源代码使用 C++ 语言编写。要求能够实现自举（不需要
 
 ---
 
-后期我会不断修改方案，你需要同步更改 `design` 当中的文件。
+## 协作规范
 
-此项目是一个 git 存储库，每次修改之后你需要提交更改，但是不需要推送。
+- 每次**小改动**（bugfix、功能完善、文件新增）完成后立即 `git commit`
+- 每次**大改动**（新功能完整落地、重要 bug 修复、版本发布）完成后 `git push`
+- 项目状态发生变化时同步更新本文件（`CLAUDE.md`）
+- 语言：始终使用**中文**回复和注释
+- 后期方案修改需同步更改 `design/` 目录下的对应文件
