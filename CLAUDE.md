@@ -46,10 +46,13 @@ scripts\dist.bat              # Windows cmd 等效脚本
 发布目录结构：
 ```
 hke-lang/
-├── hke.exe
-├── hlsp.exe
+├── bin/
+│   ├── hke.exe
+│   └── hlsp.exe
+├── extension/
+│   └── hke-lang-*.vsix
 ├── lib/            （标准库 .hke 文件）
-└── hke-lang-*.vsix
+└── LICENSE
 ```
 
 `hke.exe` 和 `hlsp.exe` 自动探测 lib 路径（同级 `lib/` → `HKE_LIB_DIR` 环境变量 → `--lib-path` 参数）。

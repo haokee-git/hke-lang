@@ -3,10 +3,13 @@
 #
 # Output layout:
 #   hke-lang/
-#   ├── hke.exe
-#   ├── hlsp.exe
+#   ├── bin/
+#   │   ├── hke.exe
+#   │   └── hlsp.exe
+#   ├── extension/
+#   │   └── hke-lang-*.vsix
 #   ├── lib/          (standard library .hke files)
-#   └── hke-lang-*.vsix
+#   └── LICENSE
 #
 # Usage:
 #   bash scripts/dist.sh            # full build + package
@@ -52,14 +55,12 @@ if [[ $SKIP_EXT -eq 0 ]]; then
   status "Packaging VS Code extension"
   (
     cd "$EXT_DIR"
-    # npm ci is preferred; fall back to npm install if no lockfile
     if [[ -f package-lock.json ]]; then
       npm ci --quiet 2>/dev/null || npm install --quiet
     else
       npm install --quiet
     fi
     npm run compile --quiet
-    # vsce may be installed locally or globally
     if [[ -x node_modules/.bin/vsce ]]; then
       node_modules/.bin/vsce package --no-dependencies 2>/dev/null \
         || node_modules/.bin/vsce package
@@ -75,27 +76,32 @@ fi
 # ── 4. Assemble dist folder ───────────────────────────────────────────────────
 status "Assembling $DIST_DIR"
 rm -rf "$DIST_DIR"
-mkdir -p "$DIST_DIR"
+mkdir -p "$DIST_DIR/bin"
+mkdir -p "$DIST_DIR/extension"
 
-# Executables
-cp "$BUILD_DIR/bin/hke.exe"  "$DIST_DIR/hke.exe"
-cp "$BUILD_DIR/bin/hlsp.exe" "$DIST_DIR/hlsp.exe"
-ok "copied hke.exe, hlsp.exe"
+# CLI tools
+cp "$BUILD_DIR/bin/hke.exe"  "$DIST_DIR/bin/hke.exe"
+cp "$BUILD_DIR/bin/hlsp.exe" "$DIST_DIR/bin/hlsp.exe"
+ok "copied bin/hke.exe, bin/hlsp.exe"
 
 # Standard library
 cp -r "$ROOT/lib" "$DIST_DIR/lib"
 ok "copied lib/"
 
-# VS Code extension (if built)
+# License
+cp "$ROOT/LICENSE" "$DIST_DIR/LICENSE"
+ok "copied LICENSE"
+
+# VS Code extension
 if [[ -n "$VSIX_PATH" && -f "$VSIX_PATH" ]]; then
-  cp "$VSIX_PATH" "$DIST_DIR/"
-  ok "copied $(basename "$VSIX_PATH")"
+  cp "$VSIX_PATH" "$DIST_DIR/extension/"
+  ok "copied extension/$(basename "$VSIX_PATH")"
 fi
 
 # ── 5. Summary ────────────────────────────────────────────────────────────────
 echo ""
 echo -e "${bold}Distribution ready:${reset} $DIST_DIR"
-find "$DIST_DIR" -maxdepth 2 | sort | sed 's|'"$DIST_DIR"'||' | sed 's|^/||' \
+find "$DIST_DIR" -maxdepth 3 | sort | sed 's|'"$DIST_DIR"'||' | sed 's|^/||' \
   | sed 's|^|    |'
 echo ""
 echo -e "${green}Done.${reset}"

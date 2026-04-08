@@ -4,3 +4,4 @@ build/
 !build/bin/
 !bin/*.exe
 hke-lang/
+extension/*.vsix

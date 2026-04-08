@@ -1,6 +1,16 @@
 @echo off
 REM dist.bat — Build HKE Lang and assemble the distributable hke-lang\ folder.
 REM
+REM Output layout:
+REM   hke-lang\
+REM   ├── bin\
+REM   │   ├── hke.exe
+REM   │   └── hlsp.exe
+REM   ├── extension\
+REM   │   └── hke-lang-*.vsix
+REM   ├── lib\
+REM   └── LICENSE
+REM
 REM Usage:
 REM   scripts\dist.bat            (full build + extension)
 REM   scripts\dist.bat --no-ext   (skip VS Code extension packaging)
@@ -50,19 +60,23 @@ if "%SKIP_EXT%"=="0" (
 REM ── 4. Assemble dist folder ───────────────────────────────────────────────────
 echo [4/4] Assembling %DIST_DIR%...
 if exist "%DIST_DIR%" rmdir /s /q "%DIST_DIR%"
-mkdir "%DIST_DIR%"
+mkdir "%DIST_DIR%\bin"
+mkdir "%DIST_DIR%\extension"
 
-copy /y "%BUILD_DIR%\bin\hke.exe"  "%DIST_DIR%\hke.exe"  >nul
-copy /y "%BUILD_DIR%\bin\hlsp.exe" "%DIST_DIR%\hlsp.exe" >nul
-echo      copied hke.exe, hlsp.exe
+copy /y "%BUILD_DIR%\bin\hke.exe"  "%DIST_DIR%\bin\hke.exe"  >nul
+copy /y "%BUILD_DIR%\bin\hlsp.exe" "%DIST_DIR%\bin\hlsp.exe" >nul
+echo      copied bin\hke.exe, bin\hlsp.exe
 
 xcopy /e /i /q "%ROOT%\lib" "%DIST_DIR%\lib" >nul
 echo      copied lib\
 
+copy /y "%ROOT%\LICENSE" "%DIST_DIR%\LICENSE" >nul
+echo      copied LICENSE
+
 if "%SKIP_EXT%"=="0" (
     for %%f in ("%EXT_DIR%\hke-lang-*.vsix") do (
-        copy /y "%%f" "%DIST_DIR%\" >nul
-        echo      copied %%~nxf
+        copy /y "%%f" "%DIST_DIR%\extension\" >nul
+        echo      copied extension\%%~nxf
     )
 )
 
