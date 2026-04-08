@@ -483,6 +483,61 @@ std::vector<std::pair<int,int>> LspServer::find_occurrences(
   return result;
 }
 
+// 从 TypeRef 提取基础类型名（不含泛型参数）
+static std::string type_ref_base_name(const TypeRef* ref) {
+  if (!ref) return "";
+  if (auto* r = dynamic_cast<const SimpleTypeRef*>(ref)) return r->name;
+  if (auto* r = dynamic_cast<const GenericTypeRef*>(ref)) return r->name;
+  if (auto* r = dynamic_cast<const RefTypeRef*>(ref))
+    return type_ref_base_name(r->inner.get());
+  return "";
+}
+
+// 解析文本，返回 class/interface 名 -> 成员列表的映射（用于成员访问补全）
+static std::unordered_map<std::string, std::vector<SymbolInfo>>
+build_class_member_map(const std::string& text) {
+  std::unordered_map<std::string, std::vector<SymbolInfo>> result;
+  DiagEngine diag(false);
+  Lexer lexer("", text, diag);
+  auto tokens = lexer.tokenize();
+  Parser parser(std::move(tokens), diag, lexer.lines());
+  auto prog = parser.parse("");
+  if (!prog) return result;
+
+  auto process = [&](const std::string& cname,
+                     const std::vector<ClassMember>& members) {
+    auto& vec = result[cname];
+    for (auto& m : members) {
+      if (m.fun_decl) {
+        vec.push_back({m.fun_decl->name, "method",
+                       (int)m.fun_decl->loc.line, (int)m.fun_decl->loc.col, ""});
+      }
+      if (m.var_decl) {
+        for (auto& v : m.var_decl->vars) {
+          std::string tname = type_ref_base_name(v.type.get());
+          vec.push_back({v.name, "field",
+                         (int)v.loc.line, (int)v.loc.col, tname});
+        }
+      }
+    }
+  };
+
+  for (auto& decl : prog->decls) {
+    if (auto* cd = dynamic_cast<const ClassDecl*>(decl.get())) {
+      process(cd->name, cd->members);
+    } else if (auto* id = dynamic_cast<const InterfaceDecl*>(decl.get())) {
+      process(id->name, id->members);
+    } else if (auto* td = dynamic_cast<const TemplateDecl*>(decl.get())) {
+      if (td->inner) {
+        if (auto* cd2 = dynamic_cast<const ClassDecl*>(td->inner.get())) {
+          process(cd2->name, cd2->members);
+        }
+      }
+    }
+  }
+  return result;
+}
+
 std::vector<SymbolInfo> LspServer::build_symbol_table(const std::string& text) {
   std::vector<SymbolInfo> symbols;
   DiagEngine diag(false);
@@ -495,53 +550,55 @@ std::vector<SymbolInfo> LspServer::build_symbol_table(const std::string& text) {
   for (auto& decl : program->decls) {
     if (auto* fd = dynamic_cast<const FunDecl*>(decl.get())) {
       symbols.push_back({fd->name, "function",
-                         (int)fd->loc.line, (int)fd->loc.col});
+                         (int)fd->loc.line, (int)fd->loc.col, ""});
     } else if (auto* cd = dynamic_cast<const ClassDecl*>(decl.get())) {
       symbols.push_back({cd->name, "class",
-                         (int)cd->loc.line, (int)cd->loc.col});
+                         (int)cd->loc.line, (int)cd->loc.col, ""});
       for (auto& m : cd->members) {
         if (m.fun_decl) {
           symbols.push_back({m.fun_decl->name, "method",
                              (int)m.fun_decl->loc.line,
-                             (int)m.fun_decl->loc.col});
+                             (int)m.fun_decl->loc.col, ""});
         }
         if (m.var_decl) {
           for (auto& v : m.var_decl->vars) {
+            std::string tname = type_ref_base_name(v.type.get());
             symbols.push_back({v.name, "field",
-                               (int)v.loc.line, (int)v.loc.col});
+                               (int)v.loc.line, (int)v.loc.col, tname});
           }
         }
       }
     } else if (auto* id = dynamic_cast<const InterfaceDecl*>(decl.get())) {
       symbols.push_back({id->name, "interface",
-                         (int)id->loc.line, (int)id->loc.col});
+                         (int)id->loc.line, (int)id->loc.col, ""});
       for (auto& m : id->members) {
         if (m.fun_decl) {
           symbols.push_back({m.fun_decl->name, "method",
                              (int)m.fun_decl->loc.line,
-                             (int)m.fun_decl->loc.col});
+                             (int)m.fun_decl->loc.col, ""});
         }
       }
     } else if (auto* ed = dynamic_cast<const EnumDecl*>(decl.get())) {
       symbols.push_back({ed->name, "enum",
-                         (int)ed->loc.line, (int)ed->loc.col});
+                         (int)ed->loc.line, (int)ed->loc.col, ""});
       for (auto& v : ed->values) {
         symbols.push_back({v.name, "enumMember",
-                           (int)ed->loc.line, (int)ed->loc.col});
+                           (int)ed->loc.line, (int)ed->loc.col, ""});
       }
     } else if (auto* vd = dynamic_cast<const VarDecl*>(decl.get())) {
       for (auto& v : vd->vars) {
+        std::string tname = type_ref_base_name(v.type.get());
         symbols.push_back({v.name, "variable",
-                           (int)v.loc.line, (int)v.loc.col});
+                           (int)v.loc.line, (int)v.loc.col, tname});
       }
     } else if (auto* td = dynamic_cast<const TemplateDecl*>(decl.get())) {
       if (td->inner) {
         if (auto* fd2 = dynamic_cast<const FunDecl*>(td->inner.get())) {
           symbols.push_back({fd2->name, "function",
-                             (int)fd2->loc.line, (int)fd2->loc.col});
+                             (int)fd2->loc.line, (int)fd2->loc.col, ""});
         } else if (auto* cd2 = dynamic_cast<const ClassDecl*>(td->inner.get())) {
           symbols.push_back({cd2->name, "class",
-                             (int)cd2->loc.line, (int)cd2->loc.col});
+                             (int)cd2->loc.line, (int)cd2->loc.col, ""});
         }
       }
     }
@@ -582,18 +639,27 @@ ValuePtr LspServer::handle_completion(const ValuePtr& params) {
   std::string text = get_text(uri);
   auto lines = split_lines(text);
 
-  // Determine prefix: word being typed
-  std::string prefix;
-  if (line0 < (int)lines.size()) {
-    const std::string& src = lines[line0];
-    int start = (col0 > 0) ? col0 - 1 : 0;
-    while (start > 0 && is_ident_char(src[start - 1])) --start;
-    if (col0 > start) prefix = src.substr(start, col0 - start);
-  }
+  // 当前行截止到光标的内容
+  std::string cur_line;
+  if (line0 < (int)lines.size())
+    cur_line = lines[line0].substr(0, col0);
+
+  // 确定正在输入的前缀（标识符字符）
+  int prefix_start = (int)cur_line.size();
+  while (prefix_start > 0 && is_ident_char(cur_line[prefix_start - 1]))
+    --prefix_start;
+  std::string prefix = cur_line.substr(prefix_start);
+
+  // 前缀之前的位置
+  int before = prefix_start;
 
   Array items;
+  std::unordered_set<std::string> seen;  // 去重
+
   auto add_item = [&](const std::string& label, int kind,
                       const std::string& detail = "") {
+    if (seen.count(label)) return;
+    seen.insert(label);
     Object item;
     item["label"] = str_val(label);
     item["kind"]  = int_val(kind);
@@ -601,7 +667,98 @@ ValuePtr LspServer::handle_completion(const ValuePtr& params) {
     items.push_back(obj_val(item));
   };
 
-  // 14 = keyword, 7 = class, 3 = function, 6 = variable, 13 = enum
+  // ── 1. 成员访问补全：identifier. ────────────────────────────────────────
+  if (before > 0 && cur_line[before - 1] == '.') {
+    // 找 '.' 前面的标识符
+    int dot = before - 1;
+    int obj_end = dot;
+    int obj_start = obj_end;
+    while (obj_start > 0 && is_ident_char(cur_line[obj_start - 1])) --obj_start;
+    std::string obj_name = cur_line.substr(obj_start, obj_end - obj_start);
+
+    // 在当前文档符号表中查找该变量的类型
+    std::string type_name;
+    if (!obj_name.empty() && !text.empty()) {
+      auto syms = build_symbol_table(text);
+      for (auto& s : syms) {
+        if (s.name == obj_name && !s.type_name.empty()) {
+          type_name = s.type_name;
+          break;
+        }
+      }
+    }
+
+    // 从文档或 lib 文件中提取该类型的成员
+    auto collect_members = [&](const std::string& src) {
+      auto cmap = build_class_member_map(src);
+      if (type_name.empty()) return;
+      auto it = cmap.find(type_name);
+      if (it != cmap.end()) {
+        for (auto& m : it->second) {
+          int k = (m.kind == "method") ? 2 : 6;  // 2=method, 6=field
+          add_item(m.name, k, m.kind);
+        }
+      }
+    };
+
+    collect_members(text);
+
+    if (!type_name.empty() && !lib_dir_.empty()) {
+      auto imports = get_import_paths(text);
+      std::unordered_set<std::string> visited;
+      std::vector<std::string> lib_files;
+      for (auto& imp : imports)
+        collect_lib_files_recursive(imp.path, imp.star, visited, lib_files);
+      for (auto& fp : lib_files) {
+        std::ifstream ifs(fp);
+        if (!ifs.is_open()) continue;
+        std::string content((std::istreambuf_iterator<char>(ifs)),
+                             std::istreambuf_iterator<char>());
+        collect_members(content);
+      }
+    }
+
+    Object result;
+    result["isIncomplete"] = bool_val(false);
+    result["items"] = arr_val(items);
+    return obj_val(result);
+  }
+
+  // ── 2. 作用域解析补全：EnumName:: ────────────────────────────────────────
+  if (before >= 2 &&
+      cur_line[before - 1] == ':' && cur_line[before - 2] == ':') {
+    int dc = before - 2;
+    int type_end = dc;
+    int type_start = type_end;
+    while (type_start > 0 && is_ident_char(cur_line[type_start - 1]))
+      --type_start;
+    std::string enum_name = cur_line.substr(type_start, type_end - type_start);
+
+    if (!enum_name.empty() && !text.empty()) {
+      DiagEngine diag(false);
+      Lexer lexer("", text, diag);
+      auto tokens = lexer.tokenize();
+      Parser parser(std::move(tokens), diag, lexer.lines());
+      auto prog = parser.parse("");
+      if (prog) {
+        for (auto& decl : prog->decls) {
+          if (auto* ed = dynamic_cast<const EnumDecl*>(decl.get())) {
+            if (ed->name == enum_name) {
+              for (auto& v : ed->values)
+                add_item(v.name, 20, "enum member");  // 20 = EnumMember
+            }
+          }
+        }
+      }
+    }
+
+    Object result;
+    result["isIncomplete"] = bool_val(false);
+    result["items"] = arr_val(items);
+    return obj_val(result);
+  }
+
+  // ── 3. 普通补全：关键字 + 当前文档符号 + 导入库的顶层类名 ────────────────
   static const std::vector<std::string> kKeywords = {
     "import", "fun", "val", "var", "const", "class", "interface",
     "extends", "impl", "template", "enum", "if", "else", "for",
@@ -621,18 +778,36 @@ ValuePtr LspServer::handle_completion(const ValuePtr& params) {
   for (auto& t  : kTypes)    add_item(t, 7, "built-in type");
   for (auto& b  : kBuiltins) add_item(b, 3, "built-in function");
 
-  // Add symbols from the current document
+  // 当前文档的所有符号
   if (!text.empty()) {
     auto syms = build_symbol_table(text);
     for (auto& s : syms) {
-      int kind = 3;  // function
+      int kind = 3;
       if (s.kind == "class" || s.kind == "interface") kind = 7;
-      else if (s.kind == "enum")        kind = 13;
-      else if (s.kind == "enumMember")  kind = 20;
-      else if (s.kind == "variable" ||
-               s.kind == "field")       kind = 6;
-      else if (s.kind == "method")      kind = 2;
-      add_item(s.name, kind, s.kind);
+      else if (s.kind == "enum")                      kind = 13;
+      else if (s.kind == "enumMember")                kind = 20;
+      else if (s.kind == "variable" || s.kind == "field") kind = 6;
+      else if (s.kind == "method")                    kind = 2;
+      std::string detail = s.type_name.empty() ? s.kind
+                                                : s.kind + ": " + s.type_name;
+      add_item(s.name, kind, detail);
+    }
+  }
+
+  // 已导入库文件的顶层类/接口/枚举名
+  if (!lib_dir_.empty()) {
+    auto imports = get_import_paths(text);
+    std::unordered_set<std::string> visited;
+    std::vector<std::string> lib_files;
+    for (auto& imp : imports)
+      collect_lib_files_recursive(imp.path, imp.star, visited, lib_files);
+    for (auto& fp : lib_files) {
+      auto lib_syms = build_symbol_table_from_file(fp);
+      for (auto& s : lib_syms) {
+        if (s.kind == "class" || s.kind == "interface") add_item(s.name, 7, s.kind);
+        else if (s.kind == "enum")                      add_item(s.name, 13, s.kind);
+        else if (s.kind == "function")                  add_item(s.name, 3, s.kind);
+      }
     }
   }
 

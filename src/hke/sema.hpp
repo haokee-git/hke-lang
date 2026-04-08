@@ -2,6 +2,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "hke/ast.hpp"
 #include "common/diag.hpp"
@@ -83,6 +84,7 @@ struct Symbol {
   SourceLoc decl_loc;
   bool is_function = false;
   bool is_type = false;
+  int param_count = -1;  // 函数形参数量，-1 = 未知（内置/导入函数）
 };
 
 class Scope {
@@ -129,6 +131,11 @@ class Sema {
 
   // Built-in types
   std::unordered_map<std::string, TypePtr> builtin_types_;
+
+  // 未使用变量跟踪（每次进入函数体时启用）
+  bool tracking_locals_ = false;
+  std::unordered_map<std::string, SourceLoc> local_decls_;  // 函数内声明的局部变量
+  std::unordered_set<std::string> local_used_;              // 函数内被读取过的标识符
 
   void init_builtins();
   TypePtr builtin(const std::string& name) const;

@@ -25,9 +25,10 @@ struct DocumentState {
 // A symbol collected from an AST walk
 struct SymbolInfo {
   std::string name;
-  std::string kind;    // "function", "class", "interface", "enum", "variable", "method"
-  int line = 0;        // 1-indexed
-  int col  = 0;        // 1-indexed
+  std::string kind;      // "function", "class", "interface", "enum", "variable", "method"
+  int line = 0;          // 1-indexed
+  int col  = 0;          // 1-indexed
+  std::string type_name; // 变量/字段的声明类型（基础类名，不含泛型参数），空=未知
 };
 
 // An import declaration extracted from a document

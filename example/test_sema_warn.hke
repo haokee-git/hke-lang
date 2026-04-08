@@ -1,0 +1,19 @@
+fun add(a: Int, b: Int): Int {
+    return a + b
+}
+
+fun main(): Void {
+    // 正确调用
+    val good = add(1, 2)
+    println(good)
+
+    // 实参数量不匹配（期望2，提供3）
+    val bad_args = add(1, 2, 3)
+
+    // 类型不兼容赋值
+    val bad_type: Bool = "hello"
+
+    // 未使用变量
+    val unused_var = 100
+    var unused_var2 = "never read"
+}

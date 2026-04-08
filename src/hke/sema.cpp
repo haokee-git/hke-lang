@@ -79,6 +79,7 @@ void Sema::analyze(Program& prog) {
       Symbol sym;
       sym.name = fd->name; sym.is_function = true;
       sym.type = builtin("Void"); sym.decl_loc = fd->loc;
+      sym.param_count = (int)fd->params.size();
       global_scope_->define(fd->name, sym);
     } else if (auto* cd = dynamic_cast<ClassDecl*>(decl.get())) {
       auto t = std::make_shared<TypeInfo>();
@@ -154,6 +155,21 @@ void Sema::analyze_var_decl(VarDecl& decl) {
                         "' must be initialized with a compile-time constant",
                     src_line(entry.loc));
       }
+
+      // 基础类型赋值兼容性检查（只对内置基础类型生效，避免误报用户自定义类型）
+      if (type && init_type &&
+          type->kind != TypeKind::kUnknown &&
+          init_type->kind != TypeKind::kUnknown &&
+          type->kind != TypeKind::kClass &&
+          type->kind != TypeKind::kInterface &&
+          type->kind != TypeKind::kTemplate &&
+          !is_convertible(init_type, type)) {
+        diag_.warning(entry.loc,
+                      "type mismatch: cannot assign '" + init_type->to_string() +
+                          "' to '" + entry.name + "' declared as '" +
+                          type->to_string() + "'",
+                      src_line(entry.loc));
+      }
     } else if (entry.kind == VarKind::kConst) {
       diag_.error(entry.loc,
                   "const variable '" + entry.name +
@@ -180,6 +196,14 @@ void Sema::analyze_fun_decl(FunDecl& decl) {
   auto saved_ret = current_return_type_;
   current_return_type_ = ret_type;
 
+  // 保存并重置局部变量跟踪状态
+  bool saved_tracking = tracking_locals_;
+  auto saved_decls = local_decls_;
+  auto saved_used  = local_used_;
+  tracking_locals_ = true;
+  local_decls_.clear();
+  local_used_.clear();
+
   push_scope();
   for (auto& p : decl.params) {
     TypePtr ptype = p.type ? resolve_type_ref(*p.type) : builtin("Int");
@@ -193,8 +217,20 @@ void Sema::analyze_fun_decl(FunDecl& decl) {
     if (stmt) analyze_stmt(*stmt);
   }
 
+  // 报告声明但从未被读取的局部变量
+  for (auto& [vname, vloc] : local_decls_) {
+    if (local_used_.count(vname) == 0) {
+      diag_.note(vloc, "variable '" + vname + "' is declared but never used");
+    }
+  }
+
   pop_scope();
   current_return_type_ = saved_ret;
+
+  // 恢复外层函数的跟踪状态
+  tracking_locals_ = saved_tracking;
+  local_decls_ = saved_decls;
+  local_used_  = saved_used;
 }
 
 void Sema::analyze_class_decl(ClassDecl& decl) {
@@ -236,7 +272,14 @@ void Sema::analyze_stmt(Stmt& stmt) {
   if (auto* s = dynamic_cast<BlockStmt*>(&stmt)) {
     analyze_block(*s);
   } else if (auto* s = dynamic_cast<VarDeclStmt*>(&stmt)) {
-    if (s->decl) analyze_var_decl(*s->decl);
+    if (s->decl) {
+      analyze_var_decl(*s->decl);
+      // 分析完初始化表达式后再登记声明，避免计入自身的读取
+      if (tracking_locals_) {
+        for (auto& entry : s->decl->vars)
+          local_decls_[entry.name] = entry.loc;
+      }
+    }
   } else if (auto* s = dynamic_cast<ExprStmt*>(&stmt)) {
     if (s->expr) analyze_expr(*s->expr);
   } else if (auto* s = dynamic_cast<IfStmt*>(&stmt)) {
@@ -364,6 +407,7 @@ TypePtr Sema::analyze_expr(Expr& expr) {
     return builtin("Void");  // simplified
   }
   if (auto* e = dynamic_cast<IdentExpr*>(&expr)) {
+    if (tracking_locals_) local_used_.insert(e->name);
     auto* sym = current_scope_->lookup(e->name);
     if (!sym) {
       diag_.warning(e->loc, "undefined identifier '" + e->name + "'");
@@ -493,7 +537,22 @@ TypePtr Sema::analyze_call(CallExpr& expr) {
   for (auto& arg : expr.args) {
     if (arg) analyze_expr(*arg);
   }
-  // For now, return unknown — real type inference would need function signatures
+
+  // 函数调用实参数量检查（仅对直接调用 IdentExpr 生效，best-effort）
+  if (auto* id = dynamic_cast<const IdentExpr*>(expr.callee.get())) {
+    auto* sym = current_scope_->lookup(id->name);
+    if (sym && sym->is_function && sym->param_count >= 0) {
+      int expected = sym->param_count;
+      int actual   = (int)expr.args.size();
+      if (actual != expected) {
+        diag_.warning(expr.loc,
+                      "function '" + id->name + "' expects " +
+                          std::to_string(expected) + " argument(s) but " +
+                          std::to_string(actual) + " provided");
+      }
+    }
+  }
+
   return builtin("Int");
 }
 
