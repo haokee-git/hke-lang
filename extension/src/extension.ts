@@ -18,10 +18,13 @@ export function activate(context: vscode.ExtensionContext): void {
 function startLspClient(context: vscode.ExtensionContext): void {
   const config = vscode.workspace.getConfiguration('hke');
   const hlspPath: string = config.get('lspPath', 'hlsp');
+  const libPath: string  = config.get('libPath', '');
+
+  const serverArgs: string[] = libPath ? ['--lib-path', libPath] : [];
 
   const serverOptions: ServerOptions = {
-    run:   { command: hlspPath, transport: TransportKind.stdio },
-    debug: { command: hlspPath, transport: TransportKind.stdio },
+    run:   { command: hlspPath, args: serverArgs, transport: TransportKind.stdio },
+    debug: { command: hlspPath, args: serverArgs, transport: TransportKind.stdio },
   };
 
   const clientOptions: LanguageClientOptions = {

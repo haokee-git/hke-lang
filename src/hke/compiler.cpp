@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <iostream>
-#include <filesystem>
+#include <algorithm>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -17,9 +17,54 @@
 #define access _access
 #else
 #include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #endif
 
-namespace fs = std::filesystem;
+// Platform helpers to replace std::filesystem (incompatible with GCC 8.1.0)
+
+static bool hke_is_dir(const std::string& path) {
+#ifdef _WIN32
+  DWORD attr = GetFileAttributesA(path.c_str());
+  return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+#else
+  struct stat st;
+  return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+// Returns sorted list of .hke filenames (without extension) in a directory.
+static std::vector<std::string> hke_list_stems(const std::string& dir) {
+  std::vector<std::string> stems;
+#ifdef _WIN32
+  std::string pattern = dir + "\\*.hke";
+  WIN32_FIND_DATAA fd;
+  HANDLE h = FindFirstFileA(pattern.c_str(), &fd);
+  if (h == INVALID_HANDLE_VALUE) return stems;
+  do {
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+      std::string name = fd.cFileName;
+      if (name.size() >= 4 && name.substr(name.size() - 4) == ".hke") {
+        stems.push_back(name.substr(0, name.size() - 4));
+      }
+    }
+  } while (FindNextFileA(h, &fd));
+  FindClose(h);
+#else
+  DIR* d = opendir(dir.c_str());
+  if (!d) return stems;
+  struct dirent* ent;
+  while ((ent = readdir(d)) != nullptr) {
+    std::string name = ent->d_name;
+    if (name.size() >= 4 && name.substr(name.size() - 4) == ".hke") {
+      stems.push_back(name.substr(0, name.size() - 4));
+    }
+  }
+  closedir(d);
+#endif
+  std::sort(stems.begin(), stems.end());
+  return stems;
+}
 
 namespace hke {
 
@@ -84,21 +129,12 @@ std::string Compiler::try_compile_lib_import(
   // Wildcard import: import pkg.*  — compile all .hke files in the directory
   if (star) {
     std::string result;
-    fs::path dir(base);
-    if (!fs::is_directory(dir)) return "";
+    if (!hke_is_dir(base)) return "";
     // Sort entries for deterministic order
-    std::vector<fs::path> entries;
-    for (auto& entry : fs::directory_iterator(dir)) {
-      if (entry.path().extension() == ".hke") {
-        entries.push_back(entry.path());
-      }
-    }
-    std::sort(entries.begin(), entries.end());
-    for (auto& ep : entries) {
-      // Build sub-path for key tracking
-      std::string fname = ep.stem().string();
+    auto stems = hke_list_stems(base);
+    for (auto& stem : stems) {
       auto sub_path = path;
-      sub_path.push_back(fname);
+      sub_path.push_back(stem);
       result += try_compile_lib_import(sub_path, false);
     }
     return result;

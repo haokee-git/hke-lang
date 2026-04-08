@@ -5,16 +5,154 @@
 #include "hke/ast.hpp"
 #include "common/diag.hpp"
 #include <iostream>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <io.h>
+#define F_OK 0
+#define access _access
+#else
+#include <unistd.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
+
+// ── Platform helpers (avoid std::filesystem for GCC 8 compatibility) ─────────
+
+static bool fs_exists(const std::string& path) {
+  return access(path.c_str(), F_OK) == 0;
+}
+
+static bool fs_is_directory(const std::string& path) {
+#ifdef _WIN32
+  DWORD attr = GetFileAttributesA(path.c_str());
+  return attr != INVALID_FILE_ATTRIBUTES &&
+         (attr & FILE_ATTRIBUTE_DIRECTORY);
+#else
+  struct stat st;
+  return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+// List all .hke files in a directory (sorted)
+static std::vector<std::string> fs_list_hke(const std::string& dir) {
+  std::vector<std::string> files;
+#ifdef _WIN32
+  std::string pattern = dir + "\\*.hke";
+  WIN32_FIND_DATAA fd;
+  HANDLE h = FindFirstFileA(pattern.c_str(), &fd);
+  if (h == INVALID_HANDLE_VALUE) return files;
+  do {
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+      std::string name = fd.cFileName;
+      if (name.size() >= 4 &&
+          name.substr(name.size() - 4) == ".hke") {
+        // Normalise separator
+        std::string full = dir + "/" + name;
+        files.push_back(full);
+      }
+    }
+  } while (FindNextFileA(h, &fd));
+  FindClose(h);
+#else
+  DIR* d = opendir(dir.c_str());
+  if (!d) return files;
+  struct dirent* ent;
+  while ((ent = readdir(d)) != nullptr) {
+    std::string name = ent->d_name;
+    if (name.size() >= 4 && name.substr(name.size() - 4) == ".hke") {
+      files.push_back(dir + "/" + name);
+    }
+  }
+  closedir(d);
+#endif
+  std::sort(files.begin(), files.end());
+  return files;
+}
+
+// Get the absolute path of a file/directory
+static std::string fs_absolute(const std::string& path) {
+#ifdef _WIN32
+  char buf[MAX_PATH];
+  DWORD len = GetFullPathNameA(path.c_str(), MAX_PATH, buf, nullptr);
+  if (len > 0) return std::string(buf, len);
+#else
+  char* resolved = realpath(path.c_str(), nullptr);
+  if (resolved) {
+    std::string result(resolved);
+    free(resolved);
+    return result;
+  }
+#endif
+  return path;
+}
+
+// Convert a filesystem path to a file:// URI
+static std::string path_to_uri(const std::string& path) {
+  // Normalise backslashes
+  std::string norm = path;
+  std::replace(norm.begin(), norm.end(), '\\', '/');
+  std::string uri = "file://";
+  if (norm.empty() || norm[0] != '/') uri += '/';
+  for (char c : norm) {
+    if      (c == ' ') uri += "%20";
+    else if (c == '#') uri += "%23";
+    else if (c == '?') uri += "%3F";
+    else               uri += c;
+  }
+  return uri;
+}
 
 namespace hke::lsp {
 
 using namespace json;
 
-LspServer::LspServer() {}
+LspServer::LspServer() {
+  init_lib_dir();
+}
+
+void LspServer::set_lib_dir(const std::string& dir) {
+  lib_dir_ = fs_absolute(dir);
+}
+
+void LspServer::init_lib_dir() {
+  auto try_lib_dir = [](const std::string& candidate) -> bool {
+    std::string test = candidate;
+    if (!test.empty() && test.back() != '/' && test.back() != '\\') test += '/';
+    return fs_exists(test + "io.hke") || fs_exists(test + "vector.hke");
+  };
+
+  const char* env_lib = std::getenv("HKE_LIB_DIR");
+  if (env_lib && try_lib_dir(env_lib)) {
+    set_lib_dir(env_lib);
+    return;
+  }
+  if (try_lib_dir("lib")) {
+    set_lib_dir("lib");
+    return;
+  }
+#ifdef _WIN32
+  char exe_buf[MAX_PATH];
+  DWORD len = GetModuleFileNameA(NULL, exe_buf, MAX_PATH);
+  if (len > 0) {
+    std::string exe_path(exe_buf, len);
+    size_t slash = exe_path.find_last_of("/\\");
+    if (slash != std::string::npos) {
+      std::string exe_dir = exe_path.substr(0, slash);
+      for (const char* rel : {"/../lib", "/lib"}) {
+        std::string candidate = exe_dir + rel;
+        if (try_lib_dir(candidate)) { set_lib_dir(candidate); return; }
+      }
+    }
+  }
+#endif
+}
 
 // ── I/O ────────────────────────────────────────────────────────────────────
 
@@ -591,6 +729,7 @@ ValuePtr LspServer::handle_definition(const ValuePtr& params) {
   std::string word = word_at(lines, line0, col0);
   if (word.empty()) return null_val();
 
+  // 1. Search current document
   auto syms = build_symbol_table(text);
   for (auto& s : syms) {
     if (s.name == word) {
@@ -600,7 +739,108 @@ ValuePtr LspServer::handle_definition(const ValuePtr& params) {
                            def_col0 + (int)word.size());
     }
   }
+
+  // 2. Search imported library files (transitively)
+  if (!lib_dir_.empty()) {
+    auto imports = get_import_paths(text);
+    std::unordered_set<std::string> visited;
+    std::vector<std::string> lib_files;
+    for (auto& imp : imports) {
+      collect_lib_files_recursive(imp.path, imp.star, visited, lib_files);
+    }
+    for (auto& fpath : lib_files) {
+      auto lib_syms = build_symbol_table_from_file(fpath);
+      for (auto& s : lib_syms) {
+        if (s.name == word) {
+          int def_line0 = s.line - 1;
+          int def_col0  = s.col  - 1;
+          return make_location(file_path_to_uri(fpath), def_line0, def_col0,
+                               def_col0 + (int)word.size());
+        }
+      }
+    }
+  }
+
   return null_val();
+}
+
+// ── Library navigation helpers ──────────────────────────────────────────────
+
+std::vector<ImportInfo> LspServer::get_import_paths(const std::string& text) {
+  std::vector<ImportInfo> imports;
+  DiagEngine diag(false);
+  Lexer lexer("", text, diag);
+  auto tokens = lexer.tokenize();
+  if (diag.has_errors()) return imports;
+  Parser parser(std::move(tokens), diag, lexer.lines());
+  auto program = parser.parse("");
+  if (!program) return imports;
+  for (auto& decl : program->decls) {
+    if (auto* imp = dynamic_cast<const ImportDecl*>(decl.get())) {
+      imports.push_back({imp->path, imp->star});
+    }
+  }
+  return imports;
+}
+
+std::vector<std::string> LspServer::resolve_import_files(
+    const std::vector<std::string>& path, bool star) const {
+  std::vector<std::string> files;
+  if (lib_dir_.empty()) return files;
+
+  std::string base = lib_dir_;
+  if (!base.empty() && base.back() != '/' && base.back() != '\\') base += '/';
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (i > 0) base += '/';
+    base += path[i];
+  }
+
+  if (star) {
+    if (!fs_is_directory(base)) return files;
+    files = fs_list_hke(base);
+    // Make absolute
+    for (auto& f : files) f = fs_absolute(f);
+  } else {
+    std::string fpath = base + ".hke";
+    if (fs_exists(fpath)) {
+      files.push_back(fs_absolute(fpath));
+    }
+  }
+  return files;
+}
+
+void LspServer::collect_lib_files_recursive(
+    const std::vector<std::string>& path, bool star,
+    std::unordered_set<std::string>& visited,
+    std::vector<std::string>& result) const {
+  auto files = resolve_import_files(path, star);
+  for (auto& fpath : files) {
+    if (visited.count(fpath)) continue;
+    visited.insert(fpath);
+    result.push_back(fpath);
+    // Recurse into imports declared inside this lib file
+    std::ifstream f(fpath);
+    if (!f.is_open()) continue;
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    auto nested = get_import_paths(ss.str());
+    for (auto& imp : nested) {
+      collect_lib_files_recursive(imp.path, imp.star, visited, result);
+    }
+  }
+}
+
+std::vector<SymbolInfo> LspServer::build_symbol_table_from_file(
+    const std::string& file_path) {
+  std::ifstream f(file_path);
+  if (!f.is_open()) return {};
+  std::ostringstream ss;
+  ss << f.rdbuf();
+  return build_symbol_table(ss.str());
+}
+
+std::string LspServer::file_path_to_uri(const std::string& path) {
+  return path_to_uri(path);
 }
 
 // ── References ──────────────────────────────────────────────────────────────

@@ -45,9 +45,11 @@ function activate(context) {
 function startLspClient(context) {
     const config = vscode.workspace.getConfiguration('hke');
     const hlspPath = config.get('lspPath', 'hlsp');
+    const libPath = config.get('libPath', '');
+    const serverArgs = libPath ? ['--lib-path', libPath] : [];
     const serverOptions = {
-        run: { command: hlspPath, transport: node_1.TransportKind.stdio },
-        debug: { command: hlspPath, transport: node_1.TransportKind.stdio },
+        run: { command: hlspPath, args: serverArgs, transport: node_1.TransportKind.stdio },
+        debug: { command: hlspPath, args: serverArgs, transport: node_1.TransportKind.stdio },
     };
     const clientOptions = {
         documentSelector: [{ scheme: 'file', language: 'hke' }],

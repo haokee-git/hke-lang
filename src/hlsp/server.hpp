@@ -2,6 +2,7 @@
 #include <functional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "hlsp/json.hpp"
 
@@ -29,6 +30,12 @@ struct SymbolInfo {
   int col  = 0;        // 1-indexed
 };
 
+// An import declaration extracted from a document
+struct ImportInfo {
+  std::vector<std::string> path;
+  bool star = false;
+};
+
 class LspServer {
  public:
   LspServer();
@@ -36,9 +43,13 @@ class LspServer {
   // Main loop: read from stdin, write to stdout
   void run();
 
+  // Explicitly set the library directory (overrides auto-detection)
+  void set_lib_dir(const std::string& dir);
+
  private:
   bool initialized_ = false;
   bool shutdown_    = false;
+  std::string lib_dir_;
   std::unordered_map<std::string, DocumentState> docs_;
 
   // Read one JSON-RPC message from stdin
@@ -94,8 +105,31 @@ class LspServer {
   static std::vector<std::pair<int,int>> find_occurrences(
       const std::vector<std::string>& lines, const std::string& word);
 
-  // Helper: build symbol table by parsing a document
+  // Helper: build symbol table by parsing a document text
   static std::vector<SymbolInfo> build_symbol_table(const std::string& text);
+
+  // Helper: build symbol table by reading and parsing a file on disk
+  static std::vector<SymbolInfo> build_symbol_table_from_file(
+      const std::string& file_path);
+
+  // Helper: extract import declarations from a document text
+  static std::vector<ImportInfo> get_import_paths(const std::string& text);
+
+  // Helper: resolve an import path + star flag to concrete .hke file paths
+  std::vector<std::string> resolve_import_files(
+      const std::vector<std::string>& path, bool star) const;
+
+  // Helper: recursively collect all reachable lib .hke files for a set of imports
+  void collect_lib_files_recursive(
+      const std::vector<std::string>& path, bool star,
+      std::unordered_set<std::string>& visited,
+      std::vector<std::string>& result) const;
+
+  // Helper: auto-detect the HKE standard library directory
+  void init_lib_dir();
+
+  // Helper: convert a filesystem path to a file:// URI
+  static std::string file_path_to_uri(const std::string& path);
 
   // Helper: make a Location JSON object
   static ValuePtr make_location(const std::string& uri, int line0, int col0,

@@ -110,6 +110,11 @@
           "type": "string",
           "default": "hlsp",
           "description": "Path to the hlsp language server executable"
+        },
+        "hke.libPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the HKE standard library directory. Leave empty for auto-detection (checks HKE_LIB_DIR env var, then the directory adjacent to the hlsp executable)."
         }
       }
     }
