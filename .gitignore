@@ -3,3 +3,4 @@ build/
 *.exe
 !build/bin/
 !bin/*.exe
+hke-lang/
