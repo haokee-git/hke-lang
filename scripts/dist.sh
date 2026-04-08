@@ -80,9 +80,9 @@ mkdir -p "$DIST_DIR/bin"
 mkdir -p "$DIST_DIR/extension"
 
 # CLI tools
-cp "$BUILD_DIR/bin/hke.exe"  "$DIST_DIR/bin/hke.exe"
-cp "$BUILD_DIR/bin/hlsp.exe" "$DIST_DIR/bin/hlsp.exe"
-ok "copied bin/hke.exe, bin/hlsp.exe"
+mv "$BUILD_DIR/bin/hke.exe"  "$DIST_DIR/bin/hke.exe"
+mv "$BUILD_DIR/bin/hlsp.exe" "$DIST_DIR/bin/hlsp.exe"
+ok "moved bin/hke.exe, bin/hlsp.exe"
 
 # Standard library
 cp -r "$ROOT/lib" "$DIST_DIR/lib"
@@ -94,8 +94,8 @@ ok "copied LICENSE"
 
 # VS Code extension
 if [[ -n "$VSIX_PATH" && -f "$VSIX_PATH" ]]; then
-  cp "$VSIX_PATH" "$DIST_DIR/extension/"
-  ok "copied extension/$(basename "$VSIX_PATH")"
+  mv "$VSIX_PATH" "$DIST_DIR/extension/"
+  ok "moved extension/$(basename "$VSIX_PATH")"
 fi
 
 # ── 5. Summary ────────────────────────────────────────────────────────────────

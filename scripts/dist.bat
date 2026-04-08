@@ -63,9 +63,9 @@ if exist "%DIST_DIR%" rmdir /s /q "%DIST_DIR%"
 mkdir "%DIST_DIR%\bin"
 mkdir "%DIST_DIR%\extension"
 
-copy /y "%BUILD_DIR%\bin\hke.exe"  "%DIST_DIR%\bin\hke.exe"  >nul
-copy /y "%BUILD_DIR%\bin\hlsp.exe" "%DIST_DIR%\bin\hlsp.exe" >nul
-echo      copied bin\hke.exe, bin\hlsp.exe
+move /y "%BUILD_DIR%\bin\hke.exe"  "%DIST_DIR%\bin\hke.exe"  >nul
+move /y "%BUILD_DIR%\bin\hlsp.exe" "%DIST_DIR%\bin\hlsp.exe" >nul
+echo      moved bin\hke.exe, bin\hlsp.exe
 
 xcopy /e /i /q "%ROOT%\lib" "%DIST_DIR%\lib" >nul
 echo      copied lib\
@@ -75,8 +75,8 @@ echo      copied LICENSE
 
 if "%SKIP_EXT%"=="0" (
     for %%f in ("%EXT_DIR%\hke-lang-*.vsix") do (
-        copy /y "%%f" "%DIST_DIR%\extension\" >nul
-        echo      copied extension\%%~nxf
+        move /y "%%f" "%DIST_DIR%\extension\" >nul
+        echo      moved extension\%%~nxf
     )
 )
 
