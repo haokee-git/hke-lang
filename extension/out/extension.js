@@ -39,8 +39,14 @@ const vscode = __importStar(require("vscode"));
 const node_1 = require("vscode-languageclient/node");
 let client;
 function activate(context) {
-    startLspClient(context);
+    // 先注册命令，确保即使 LSP 启动失败命令也可用
     registerCommands(context);
+    try {
+        startLspClient(context);
+    }
+    catch (e) {
+        vscode.window.showWarningMessage(`HKE LSP failed to start: ${e}`);
+    }
 }
 function startLspClient(context) {
     const config = vscode.workspace.getConfiguration('hke');
@@ -103,10 +109,14 @@ function registerCommands(context) {
 function runHkeCommand(hkePath, args, label) {
     const terminal = vscode.window.createTerminal(`HKE: ${label}`);
     terminal.show();
-    // Use & (call operator) so PowerShell treats the quoted string as a
-    // command to execute rather than a string expression.
     const quotedArgs = args.map((a) => `"${a.replace(/"/g, '\\"')}"`).join(' ');
-    terminal.sendText(`& "${hkePath}" ${quotedArgs}`);
+    const defaultShell = vscode.env.shell.toLowerCase();
+    if (defaultShell.includes('powershell') || defaultShell.includes('pwsh')) {
+        terminal.sendText(`& "${hkePath}" ${quotedArgs}`);
+    }
+    else {
+        terminal.sendText(`"${hkePath}" ${quotedArgs}`);
+    }
 }
 function deactivate() {
     return client?.stop();

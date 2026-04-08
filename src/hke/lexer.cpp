@@ -303,12 +303,14 @@ std::vector<StringSegment> Lexer::parse_string_interpolation(
   std::vector<StringSegment> segs;
   std::string cur;
   size_t i = 0;
+  size_t cur_start = 0;
   while (i < s.size()) {
     if (s[i] == '$' && i + 1 < s.size() && s[i + 1] == '{') {
       if (!cur.empty()) {
-        segs.push_back({false, cur});
+        segs.push_back({false, cur, cur_start});
         cur.clear();
       }
+      size_t expr_start = i + 2;  // ${expr} 中 expr 的起始位置
       i += 2;  // skip ${
       std::string expr;
       int depth = 1;
@@ -317,51 +319,84 @@ std::vector<StringSegment> Lexer::parse_string_interpolation(
         else if (s[i] == '}') { depth--; if (depth == 0) { i++; break; } }
         expr += s[i++];
       }
-      segs.push_back({true, expr});
+      segs.push_back({true, expr, expr_start});
+      cur_start = i;
     } else {
+      if (cur.empty()) cur_start = i;
       cur += s[i++];
     }
   }
-  if (!cur.empty()) segs.push_back({false, cur});
+  if (!cur.empty()) segs.push_back({false, cur, cur_start});
   return segs;
 }
 
 Token Lexer::lex_string(SourceLoc start) {
+  uint32_t str_start_col = col_;  // 开头 " 所在的列
   advance();  // consume opening "
   std::string raw;
+  std::vector<StringSegment> segments;
+  std::string cur_text;
+  // 当前文本段起始位置（相对于 " 后第一个字符，即源码列偏移）
+  size_t cur_text_src_offset = col_ - str_start_col;
+
   while (!at_end() && peek() != '"') {
     if (peek() == '\\') {
       advance();
-      if (!at_end()) raw += parse_escape(advance());
+      if (!at_end()) {
+        char escaped = parse_escape(advance());
+        raw += escaped;
+        cur_text += escaped;
+      }
     } else if (peek() == '$' && peek(1) == '{') {
-      // String interpolation block: consume until matching }
-      // Nested " inside are consumed without ending the outer string.
+      // 先保存之前的文本段
+      if (!cur_text.empty()) {
+        segments.push_back({false, cur_text, cur_text_src_offset});
+        cur_text.clear();
+      }
+      // 记录 ${ 中表达式开始的源码偏移（跳过 $ 和 {）
       raw += advance();  // '$'
       raw += advance();  // '{'
+      size_t expr_src_offset = col_ - str_start_col;
+
+      std::string expr;
       int depth = 1;
       while (!at_end() && depth > 0) {
         char c = peek();
         if (c == '{') {
           depth++;
           raw += advance();
+          expr += c;
         } else if (c == '}') {
           depth--;
           raw += advance();
+          if (depth > 0) expr += c;
         } else if (c == '"') {
           // Nested string literal inside ${}
-          raw += advance();  // opening "
+          expr += advance(); raw += '"';  // opening "
           while (!at_end() && peek() != '"') {
-            if (peek() == '\\') { raw += advance(); if (!at_end()) raw += advance(); }
-            else raw += advance();
+            if (peek() == '\\') {
+              char bs = advance(); raw += bs; expr += bs;
+              if (!at_end()) { char ec = advance(); raw += ec; expr += ec; }
+            } else {
+              char nc = advance(); raw += nc; expr += nc;
+            }
           }
-          if (!at_end()) raw += advance();  // closing "
+          if (!at_end()) { char cq = advance(); raw += cq; expr += cq; }  // closing "
         } else {
-          raw += advance();
+          expr += advance();
+          raw += c;
         }
       }
+      segments.push_back({true, expr, expr_src_offset});
+      cur_text_src_offset = col_ - str_start_col;
     } else {
-      raw += advance();
+      char c = advance();
+      raw += c;
+      cur_text += c;
     }
+  }
+  if (!cur_text.empty()) {
+    segments.push_back({false, cur_text, cur_text_src_offset});
   }
   if (at_end()) {
     std::string src_line = (start.line <= lines_.size())
@@ -372,7 +407,7 @@ Token Lexer::lex_string(SourceLoc start) {
     advance();  // consume closing "
   }
   Token t(TokenKind::kStringLit, start, raw);
-  t.segments = parse_string_interpolation(raw);
+  t.segments = std::move(segments);
   return t;
 }
 

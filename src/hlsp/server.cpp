@@ -397,7 +397,7 @@ void LspServer::publish_diagnostics(const std::string& uri,
     auto program = parser.parse(uri);
 
     if (!diag.has_errors()) {
-      Sema sema(diag);
+      Sema sema(diag, lexer.lines(), lib_dir_);
       sema.analyze(*program);
     }
   }

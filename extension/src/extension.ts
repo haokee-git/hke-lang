@@ -11,8 +11,13 @@ import {
 let client: LanguageClient | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
-  startLspClient(context);
+  // 先注册命令，确保即使 LSP 启动失败命令也可用
   registerCommands(context);
+  try {
+    startLspClient(context);
+  } catch (e) {
+    vscode.window.showWarningMessage(`HKE LSP failed to start: ${e}`);
+  }
 }
 
 function startLspClient(context: vscode.ExtensionContext): void {
@@ -99,10 +104,13 @@ function runHkeCommand(
 ): void {
   const terminal = vscode.window.createTerminal(`HKE: ${label}`);
   terminal.show();
-  // Use & (call operator) so PowerShell treats the quoted string as a
-  // command to execute rather than a string expression.
   const quotedArgs = args.map((a) => `"${a.replace(/"/g, '\\"')}"`).join(' ');
-  terminal.sendText(`& "${hkePath}" ${quotedArgs}`);
+  const defaultShell = vscode.env.shell.toLowerCase();
+  if (defaultShell.includes('powershell') || defaultShell.includes('pwsh')) {
+    terminal.sendText(`& "${hkePath}" ${quotedArgs}`);
+  } else {
+    terminal.sendText(`"${hkePath}" ${quotedArgs}`);
+  }
 }
 
 export function deactivate(): Thenable<void> | undefined {

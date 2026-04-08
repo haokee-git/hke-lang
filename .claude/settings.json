@@ -1,3 +1,23 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "Bash(npx --no-install vsce package)",
+      "Bash(ls /d/hke-lang/extension/*.vsix)",
+      "Bash(bash scripts/dist.sh --no-ext)",
+      "Bash(bash /d/hke-lang/scripts/dist.sh)",
+      "Bash(cmake --build build/ --target hke hlsp)",
+      "Bash(ls -la bin/*.exe)",
+      "Bash(bin/hke.exe example/test_sema_checks.hke)",
+      "Bash(bin/hke.exe /tmp/test_warn.hke)",
+      "Bash(bin/hke.exe -T example/test_warn2.hke)",
+      "Bash(bin/hke.exe --help)",
+      "Bash(bin/hke.exe -t example/test_warn2.hke)",
+      "Bash(cmake --build build/ --target hke hlsp --clean-first)",
+      "Bash(cmake --build build/ --target hke)",
+      "Skill(update-config)",
+      "Skill(update-config:*)"
+    ]
+  },
   "bypassPermissions": true
 }

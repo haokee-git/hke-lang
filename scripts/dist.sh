@@ -62,11 +62,9 @@ if [[ $SKIP_EXT -eq 0 ]]; then
     fi
     npm run compile --quiet
     if [[ -x node_modules/.bin/vsce ]]; then
-      node_modules/.bin/vsce package --no-dependencies 2>/dev/null \
-        || node_modules/.bin/vsce package
+      node_modules/.bin/vsce package
     else
-      npx --no-install vsce package --no-dependencies 2>/dev/null \
-        || npx --no-install vsce package
+      npx --no-install vsce package
     fi
   )
   VSIX_PATH="$(ls "$EXT_DIR"/hke-lang-*.vsix 2>/dev/null | sort -V | tail -1)"
@@ -75,6 +73,15 @@ fi
 
 # ── 4. Assemble dist folder ───────────────────────────────────────────────────
 status "Assembling $DIST_DIR"
+# 保留已有的 vsix（--no-ext 时不会重新打包）
+SAVED_VSIX=""
+if [[ $SKIP_EXT -eq 1 ]]; then
+  _vsix="$(ls "$DIST_DIR"/extension/hke-lang-*.vsix 2>/dev/null | head -1)"
+  if [[ -n "$_vsix" && -f "$_vsix" ]]; then
+    SAVED_VSIX="$(mktemp -d)/$(basename "$_vsix")"
+    cp "$_vsix" "$SAVED_VSIX"
+  fi
+fi
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR/bin"
 mkdir -p "$DIST_DIR/extension"
@@ -96,6 +103,9 @@ ok "copied LICENSE"
 if [[ -n "$VSIX_PATH" && -f "$VSIX_PATH" ]]; then
   mv "$VSIX_PATH" "$DIST_DIR/extension/"
   ok "moved extension/$(basename "$VSIX_PATH")"
+elif [[ -n "$SAVED_VSIX" && -f "$SAVED_VSIX" ]]; then
+  mv "$SAVED_VSIX" "$DIST_DIR/extension/"
+  ok "kept extension/$(basename "$SAVED_VSIX")"
 fi
 
 # ── 5. Summary ────────────────────────────────────────────────────────────────

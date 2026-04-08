@@ -50,7 +50,7 @@ if "%SKIP_EXT%"=="0" (
         npm install --quiet
     )
     npm run compile
-    npx --no-install vsce package
+    npx --no-install vsce package --allow-missing-repository
     if errorlevel 1 ( popd & goto :error )
     popd
 ) else (

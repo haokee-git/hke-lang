@@ -2,7 +2,7 @@
   "name": "hke-lang",
   "displayName": "HKE Language",
   "description": "HKE Lang syntax highlighting, IntelliSense, and compiler integration",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "haokee",
   "engines": {
     "vscode": "^1.75.0"

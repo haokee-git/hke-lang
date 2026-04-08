@@ -118,13 +118,16 @@ class Scope {
 class Sema {
  public:
   explicit Sema(DiagEngine& diag,
-                const std::vector<std::string>& lines = {});
+                const std::vector<std::string>& lines = {},
+                const std::string& lib_dir = "");
 
   void analyze(Program& prog);
 
  private:
   DiagEngine& diag_;
   const std::vector<std::string>& lines_;
+  std::string lib_dir_;
+  std::unordered_set<std::string> resolved_imports_;  // 防止重复解析
   std::unique_ptr<Scope> global_scope_;
   Scope* current_scope_;
   TypePtr current_return_type_;  // return type of enclosing function
@@ -145,6 +148,9 @@ class Sema {
   void pop_scope();
 
   // Analysis methods
+  void resolve_imports(Program& prog);
+  void resolve_import(const std::vector<std::string>& path, bool star);
+  void register_lib_symbols(const std::string& fpath);
   void analyze_decl(Decl& decl);
   void analyze_var_decl(VarDecl& decl);
   void analyze_fun_decl(FunDecl& decl);

@@ -166,3 +166,13 @@ hke-lang/
 - 项目状态发生变化时同步更新本文件（`CLAUDE.md`）
 - 语言：始终使用**中文**回复和注释
 - 后期方案修改需同步更改 `design/` 目录下的对应文件
+
+### 版本号管理
+
+每次发布新版本时，需要同步更新以下位置的版本号：
+
+1. `extension/package.json` — `"version"` 字段（VS Code 扩展版本）
+2. `src/hke/main.cpp` — `print_version()` 中的版本字符串（编译器版本）
+3. `src/hlsp/main.cpp` — `--version` 输出中的版本字符串（LSP 服务器版本）
+
+三者版本号保持一致。打包 vsix 时**禁止**使用 `--no-dependencies`（会导致运行时依赖缺失，扩展无法激活）。

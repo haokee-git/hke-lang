@@ -1,10 +1,23 @@
 #include "hke/sema.hpp"
+#include "hke/lexer.hpp"
+#include "hke/parser.hpp"
 #include <cassert>
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dirent.h>
+#include <sys/stat.h>
+#endif
 
 namespace hke {
 
-Sema::Sema(DiagEngine& diag, const std::vector<std::string>& lines)
-    : diag_(diag), lines_(lines) {
+Sema::Sema(DiagEngine& diag, const std::vector<std::string>& lines,
+           const std::string& lib_dir)
+    : diag_(diag), lines_(lines), lib_dir_(lib_dir) {
   global_scope_ = std::make_unique<Scope>();
   current_scope_ = global_scope_.get();
   init_builtins();
@@ -72,7 +85,180 @@ void Sema::pop_scope() {
   (void)parent;
 }
 
+// ── Import resolution ──────────────────────────────────────────────────────
+
+static bool sema_is_dir(const std::string& path) {
+#ifdef _WIN32
+  DWORD attr = GetFileAttributesA(path.c_str());
+  return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY);
+#else
+  struct stat st;
+  return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+static std::vector<std::string> sema_list_stems(const std::string& dir) {
+  std::vector<std::string> stems;
+#ifdef _WIN32
+  WIN32_FIND_DATAA fd;
+  std::string pat = dir + "\\*.hke";
+  HANDLE h = FindFirstFileA(pat.c_str(), &fd);
+  if (h == INVALID_HANDLE_VALUE) return stems;
+  do {
+    std::string name = fd.cFileName;
+    if (name.size() > 4)
+      stems.push_back(name.substr(0, name.size() - 4));
+  } while (FindNextFileA(h, &fd));
+  FindClose(h);
+#else
+  DIR* d = opendir(dir.c_str());
+  if (!d) return stems;
+  while (auto* e = readdir(d)) {
+    std::string name = e->d_name;
+    if (name.size() > 4 && name.substr(name.size() - 4) == ".hke")
+      stems.push_back(name.substr(0, name.size() - 4));
+  }
+  closedir(d);
+#endif
+  std::sort(stems.begin(), stems.end());
+  return stems;
+}
+
+static std::string sema_read_file(const std::string& path) {
+  std::ifstream f(path);
+  if (!f.is_open()) return "";
+  std::ostringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+void Sema::resolve_imports(Program& prog) {
+  if (lib_dir_.empty()) return;
+  for (auto& decl : prog.decls) {
+    if (auto* imp = dynamic_cast<ImportDecl*>(decl.get())) {
+      resolve_import(imp->path, imp->star);
+    }
+  }
+}
+
+void Sema::resolve_import(const std::vector<std::string>& path, bool star) {
+  std::string base = lib_dir_;
+  if (!base.empty() && base.back() != '/' && base.back() != '\\')
+    base += '/';
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (i > 0) base += '/';
+    base += path[i];
+  }
+
+  if (star) {
+    if (!sema_is_dir(base)) return;
+    auto stems = sema_list_stems(base);
+    for (auto& stem : stems) {
+      auto sub = path;
+      sub.push_back(stem);
+      resolve_import(sub, false);
+    }
+    return;
+  }
+
+  // 构造 key 防止重复
+  std::string key;
+  for (size_t i = 0; i < path.size(); ++i) {
+    if (i > 0) key += ".";
+    key += path[i];
+  }
+  if (resolved_imports_.count(key)) return;
+  resolved_imports_.insert(key);
+
+  register_lib_symbols(base + ".hke");
+}
+
+void Sema::register_lib_symbols(const std::string& fpath) {
+  std::string source = sema_read_file(fpath);
+  if (source.empty()) return;
+
+  DiagEngine lib_diag(false);
+  Lexer lexer(fpath, source, lib_diag);
+  auto tokens = lexer.tokenize();
+  if (lib_diag.has_errors()) return;
+
+  Parser parser(std::move(tokens), lib_diag, lexer.lines());
+  auto prog = parser.parse(fpath);
+  if (!prog || lib_diag.has_errors()) return;
+
+  // 递归解析该 lib 文件中的 import
+  for (auto& decl : prog->decls) {
+    if (auto* imp = dynamic_cast<ImportDecl*>(decl.get())) {
+      resolve_import(imp->path, imp->star);
+    }
+  }
+
+  // 注册顶层符号到全局作用域
+  for (auto& decl : prog->decls) {
+    if (auto* fd = dynamic_cast<FunDecl*>(decl.get())) {
+      if (!global_scope_->lookup_local(fd->name)) {
+        Symbol sym;
+        sym.name = fd->name; sym.is_function = true;
+        sym.type = builtin("Void"); sym.decl_loc = fd->loc;
+        sym.param_count = (int)fd->params.size();
+        global_scope_->define(fd->name, sym);
+      }
+    } else if (auto* cd = dynamic_cast<ClassDecl*>(decl.get())) {
+      if (!global_scope_->lookup_local(cd->name)) {
+        auto t = std::make_shared<TypeInfo>();
+        t->kind = TypeKind::kClass; t->name = cd->name;
+        builtin_types_[cd->name] = t;
+        Symbol sym;
+        sym.name = cd->name; sym.type = t; sym.is_type = true;
+        global_scope_->define(cd->name, sym);
+      }
+    } else if (auto* id = dynamic_cast<InterfaceDecl*>(decl.get())) {
+      if (!global_scope_->lookup_local(id->name)) {
+        auto t = std::make_shared<TypeInfo>();
+        t->kind = TypeKind::kInterface; t->name = id->name;
+        builtin_types_[id->name] = t;
+        Symbol sym;
+        sym.name = id->name; sym.type = t; sym.is_type = true;
+        global_scope_->define(id->name, sym);
+      }
+    } else if (auto* ed = dynamic_cast<EnumDecl*>(decl.get())) {
+      if (!global_scope_->lookup_local(ed->name)) {
+        auto t = std::make_shared<TypeInfo>();
+        t->kind = TypeKind::kEnum; t->name = ed->name;
+        builtin_types_[ed->name] = t;
+        Symbol sym;
+        sym.name = ed->name; sym.type = t; sym.is_type = true;
+        global_scope_->define(ed->name, sym);
+      }
+    } else if (auto* td = dynamic_cast<TemplateDecl*>(decl.get())) {
+      if (td->inner) {
+        if (auto* tcd = dynamic_cast<ClassDecl*>(td->inner.get())) {
+          if (!global_scope_->lookup_local(tcd->name)) {
+            auto t = std::make_shared<TypeInfo>();
+            t->kind = TypeKind::kClass; t->name = tcd->name;
+            builtin_types_[tcd->name] = t;
+            Symbol sym;
+            sym.name = tcd->name; sym.type = t; sym.is_type = true;
+            global_scope_->define(tcd->name, sym);
+          }
+        } else if (auto* tfd = dynamic_cast<FunDecl*>(td->inner.get())) {
+          if (!global_scope_->lookup_local(tfd->name)) {
+            Symbol sym;
+            sym.name = tfd->name; sym.is_function = true;
+            sym.type = builtin("Void"); sym.decl_loc = tfd->loc;
+            sym.param_count = (int)tfd->params.size();
+            global_scope_->define(tfd->name, sym);
+          }
+        }
+      }
+    }
+  }
+}
+
 void Sema::analyze(Program& prog) {
+  // Pass 0: resolve imports and register lib symbols
+  resolve_imports(prog);
+
   // First pass: register all top-level declarations
   for (auto& decl : prog.decls) {
     if (auto* fd = dynamic_cast<FunDecl*>(decl.get())) {
@@ -410,7 +596,8 @@ TypePtr Sema::analyze_expr(Expr& expr) {
     if (tracking_locals_) local_used_.insert(e->name);
     auto* sym = current_scope_->lookup(e->name);
     if (!sym) {
-      diag_.warning(e->loc, "undefined identifier '" + e->name + "'");
+      diag_.error(e->loc, "undefined identifier '" + e->name + "'",
+                  src_line(e->loc));
       return builtin("Int");
     }
     return sym->type ? sym->type : builtin("Int");
@@ -421,8 +608,37 @@ TypePtr Sema::analyze_expr(Expr& expr) {
 TypePtr Sema::analyze_string_lit(StringLitExpr& expr) {
   for (auto& seg : expr.segments) {
     if (seg.is_expr) {
-      // The expression text needs to be re-parsed; for sema purposes
-      // we just note it exists.
+      // seg.offset 是源码中相对于 " 后第一个字符的列偏移
+      SourceLoc seg_loc = expr.loc;
+      seg_loc.col = expr.loc.col + seg.offset;
+
+      if (seg.text.empty()) {
+        // 空插值 ${} 的箭头指向 $（offset 指向 { 后，回退 2 到 $）
+        SourceLoc dollar_loc = seg_loc;
+        dollar_loc.col -= 2;
+        diag_.error(dollar_loc, "empty interpolation '${}' has no effect",
+                    src_line(expr.loc));
+      } else {
+        // 简单标识符检查：如果插值内容是单个标识符，检查是否已声明
+        bool is_simple_ident = std::isalpha(seg.text[0]) || seg.text[0] == '_';
+        if (is_simple_ident) {
+          for (size_t i = 1; i < seg.text.size(); ++i) {
+            if (!std::isalnum(seg.text[i]) && seg.text[i] != '_') {
+              is_simple_ident = false;
+              break;
+            }
+          }
+        }
+        if (is_simple_ident) {
+          auto* sym = current_scope_->lookup(seg.text);
+          if (!sym) {
+            diag_.error(seg_loc, "undefined identifier '" + seg.text +
+                        "' in string interpolation", src_line(expr.loc));
+          } else if (tracking_locals_) {
+            local_used_.insert(seg.text);
+          }
+        }
+      }
     }
   }
   return builtin("String");

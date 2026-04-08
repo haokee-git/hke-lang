@@ -195,6 +195,7 @@ void CodeGen::emit_preamble_helpers() {
   emit_line("public:");
   emit_line("  __hke_Array() = default;");
   emit_line("  explicit __hke_Array(int n) : d_(n) {}");
+  emit_line("  __hke_Array(std::vector<T> v) : d_(std::move(v)) {}");
   emit_line("  T& operator[](int i) { return d_[i]; }");
   emit_line("  const T& operator[](int i) const { return d_[i]; }");
   emit_line("  int size() const { return (int)d_.size(); }");
@@ -240,6 +241,9 @@ std::string CodeGen::gen_params_no_defaults(
 }
 
 void CodeGen::emit_fun_forward_decl(const FunDecl& decl) {
+  bool is_main = (decl.name == "main" && !decl.is_operator);
+  if (is_main) return;  // main 不需要前向声明
+
   const auto& tmpl = !decl.template_params.empty() ? decl.template_params
                                                     : pending_tmpl_params_;
   if (!tmpl.empty()) emit(gen_template_params(tmpl));
@@ -414,8 +418,16 @@ void CodeGen::gen_fun_decl(const FunDecl& decl, const std::string& class_name,
   // Definitions must not repeat default argument values (they're in the
   // forward declaration). operator() is implicitly const for functors.
   std::string const_suffix = (decl.op_symbol == "()") ? " const" : "";
-  emit(prefix + ret + " " + fname + "(" +
-       gen_params_no_defaults(decl.params) + ")" + const_suffix);
+  std::string params_str;
+  if (is_main) {
+    // C++ main 只接受 (int, char*[]) 或无参数
+    if (!decl.params.empty()) {
+      params_str = "int argc, char* argv[]";
+    }
+  } else {
+    params_str = gen_params_no_defaults(decl.params);
+  }
+  emit(prefix + ret + " " + fname + "(" + params_str + ")" + const_suffix);
 
   if (is_interface_member && decl.body.empty()) {
     emit_line(" = 0;");
@@ -429,6 +441,12 @@ void CodeGen::gen_fun_decl(const FunDecl& decl, const std::string& class_name,
 
   emit_line(" {");
   indent();
+  // main 函数：如果 HKE 声明了 args 参数，从 argc/argv 构造 Array<String>
+  if (is_main && !decl.params.empty()) {
+    const auto& pname = decl.params[0].name;
+    emit_line(ind() + "__hke_Array<std::string> " + pname +
+              "(std::vector<std::string>(argv, argv + argc));");
+  }
   for (auto& stmt : decl.body) {
     if (stmt) gen_stmt(*stmt);
   }
@@ -943,9 +961,12 @@ std::string CodeGen::gen_string_segment_expr(const StringLitExpr& expr) {
   // Mixed: return as a chain separated by <<
   // Return an expression that concatenates all parts
   std::string chain;
+  bool first = true;
   for (size_t i = 0; i < expr.segments.size(); ++i) {
-    if (i > 0) chain += " << ";
     const auto& seg = expr.segments[i];
+    if (seg.is_expr && seg.text.empty()) continue;  // 跳过空插值
+    if (!first) chain += " << ";
+    first = false;
     if (!seg.is_expr) {
       std::string s = "\"";
       for (char c : seg.text) {
@@ -1009,7 +1030,9 @@ std::string CodeGen::gen_string_lit(const StringLitExpr& expr) {
       s += " + std::string(" + lit + "\")";
     } else {
       // __hke::tostr handles all types including std::string
-      s += " + __hke::tostr(" + seg.text + ")";
+      if (!seg.text.empty()) {
+        s += " + __hke::tostr(" + seg.text + ")";
+      }
     }
   }
   s += ")";

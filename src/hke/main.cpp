@@ -142,13 +142,18 @@ int main(int argc, char* argv[]) {
     }
   }
 
-  if (show_help || opts.input_file.empty()) {
+  if (show_help) {
     print_help(argv[0]);
-    return show_help ? 0 : 1;
+    return 0;
   }
   if (show_version) {
     print_version();
     return 0;
+  }
+  if (opts.input_file.empty()) {
+    std::cerr << "\033[1;31merror\033[0m: no input file specified\n";
+    std::cerr << "Run '" << argv[0] << " --help' for usage information.\n";
+    return 1;
   }
 
   if (!file_exists(opts.input_file)) {

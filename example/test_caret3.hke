@@ -1,0 +1,11 @@
+import io
+
+fun foo() {
+  println("test")
+}
+
+fun main() {
+  val a = 1
+  println("Hello world!${}${b}")
+  println("x${c}y")
+}

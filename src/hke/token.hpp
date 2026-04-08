@@ -107,6 +107,7 @@ enum class TokenKind {
 struct StringSegment {
   bool is_expr;        // false = raw text, true = ${...} expression
   std::string text;    // raw text OR the expression source inside ${}
+  size_t offset = 0;   // 在原始字符串中的字符偏移（从开头 " 之后算起）
 };
 
 struct Token {

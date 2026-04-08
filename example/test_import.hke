@@ -1,0 +1,7 @@
+import vector
+
+fun main() {
+  var v = Vector<Int>()
+  v.pushBack(42)
+  println("size: ${v.size()}")
+}

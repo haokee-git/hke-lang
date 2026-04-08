@@ -196,9 +196,9 @@ std::string Compiler::transpile(const CompileOptions& opts) {
   if (diag_.has_errors()) return "";
 
   // Semantic analysis
-  Sema sema(diag_, lexer.lines());
+  Sema sema(diag_, lexer.lines(), lib_dir_);
   sema.analyze(*program);
-  // Don't bail on warnings from sema — continue to codegen
+  if (diag_.has_errors()) return "";
 
   // Determine output .cpp path
   std::string cpp_path;

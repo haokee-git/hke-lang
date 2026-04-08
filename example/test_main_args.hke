@@ -1,0 +1,6 @@
+fun main(args: Array<String>) {
+  val a = 1
+  print("!")
+  println("Hello world!${}${b}")
+  println("")
+}
