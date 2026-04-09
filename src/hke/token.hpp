@@ -88,6 +88,7 @@ enum class TokenKind {
   kRShiftEq,     // >>=
   kArrow,        // ->
   kDot,          // .
+  kDotDotDot,    // ...
   kColon,        // :
   kColonColon,   // ::
   kSemicolon,    // ;

@@ -63,20 +63,21 @@ hke-lang/
 
 ---
 
-## 当前实现状态（2026-04-08）
+## 当前实现状态（2026-04-09）
 
 ### 编译器核心（`src/hke/`）
 
-- **Lexer**：完整词法分析，支持字符串插值 `${expr}`、二/八/十六进制字面量、浮点 `f`/`d` 后缀
-- **Parser**：完整语法分析，支持所有语言特性（模板、类、接口、继承、运算符重载、lambda、range-for、try/catch 等）
-- **Sema**：语义分析，含 `val`/`const` 不可变性检查、运算符类型检查、未定义标识符警告
-- **CodeGen**：代码生成，HKE → C++17，支持 `__hke_Array<T>` 原语、字符串插值（`__hke::tostr`）、前向声明
+- **Lexer**：完整词法分析，支持字符串插值 `${expr}`、二/八/十六进制字面量、浮点 `f`/`d` 后缀、`...` 省略号词法
+- **Parser**：完整语法分析，支持所有语言特性（模板、类、接口、继承、运算符重载、lambda、range-for、try/catch 等）；**新增变参模板**：`class... T`、非类型模板参数 `Int N`、`T...` 包展开类型、`args...` 包展开表达式、整数字面量模板实参（`get<0>`）、小写标识符泛型调用
+- **Sema**：语义分析，含 `val`/`const` 不可变性检查、运算符类型检查、未定义标识符警告；变参函数跳过实参数量检查
+- **CodeGen**：代码生成，HKE → C++17，支持 `__hke_Array<T>` 原语、字符串插值（`__hke::tostr`）、前向声明；**新增变参模板代码生成**：`typename... T`、`int N`（非类型参数）、`T... name`（包展开参数）、`expr...`（包展开表达式）；preamble 注入 `Tuple<Types...>`（alias `std::tuple`）、`makeTuple`（完美转发到 `std::make_tuple`）、`get`（`using std::get`）、`__hke_Array::emplaceBack`（变参完美转发）
 - **Compiler**：完整编译流水线；实现了 `import` 导入解析（自动在 `lib/` 下查找 `.hke` 文件并内联编译结果）；支持 `--lib-path` 参数和 `HKE_LIB_DIR` 环境变量；目录枚举使用 Win32/POSIX API（规避 GCC 8.1.0 `<filesystem>` bug）
 
 ### 类型系统
 
 - 基础类型：`Bool`, `Byte`, `Short`, `Int`, `UInt`, `Long`, `ULong`, `Float`, `Double`, `Char`, `String`, `Void`
-- 唯一数组原语：`Array<T>` → 编译器映射为 `__hke_Array<T>`（封装 `std::vector<T>`，使用 HKE 风格方法名）
+- 唯一数组原语：`Array<T>` → 编译器映射为 `__hke_Array<T>`（封装 `std::vector<T>`，使用 HKE 风格方法名，含变参 `emplaceBack`）
+- 编译器内建类型：`Tuple<T...>` → preamble alias `std::tuple<T...>`；`makeTuple` → 完美转发工厂；`get<N>(t)` → `std::get<N>(t)`
 - 所有其他容器和算法均由 `lib/` 中的 HKE 代码实现
 
 ### 标准库（`lib/`）—— 全部使用 HKE 语言实现
@@ -151,11 +152,16 @@ hke-lang/
 - ✅ `scripts/dist.sh` / `scripts/dist.bat` 自动化构建和发布
 - ✅ LSP 补全上下文感知：`.` 触发成员补全（从 lib 文件提取类成员）、`::` 触发枚举成员补全、普通补全含已导入库顶层类名
 - ✅ Sema 静态检查扩展：函数调用实参数量检查（warning）、基础类型不兼容赋值检查（warning）、函数体内未使用局部变量提示（note）
+- ✅ 变参模板（Variadic Templates）：`class... T`、非类型模板参数 `Int N`、`T...` 包展开、`args...` 表达式展开、`sizeof...(T)`、整数字面量模板实参 `get<0>`
+- ✅ Tuple 变参实现：`Tuple<T...>` → `std::tuple<T...>`；`makeTuple(...)` 完美转发；`get<N>(t)` → `std::get<N>(t)`
+- ✅ `Vector::emplaceBack` 变参模板：原地构造转发到 `__hke_Array::emplaceBack`
 
 ### 待完成 / 已知问题
 
 - ✅ LSP 自动补全：实现上下文感知（`.` 成员访问补全、`::` 枚举成员补全、普通补全含导入库类名）
 - ✅ LSP 静态检查：函数调用实参数量检查（warning）、基础类型不兼容赋值检查（warning）、未使用变量提示（note）
+- ✅ 变参模板（Variadic Templates）完整支持
+- 变参 `println`：`println(args...)` 展开到 `cout` 需要 C++ fold 表达式，当前暂不支持（使用多次 `println` 代替）
 
 ---
 

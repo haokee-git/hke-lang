@@ -138,15 +138,34 @@ std::unique_ptr<TemplateDecl> Parser::parse_template_decl() {
   return decl;
 }
 
-std::vector<std::string> Parser::parse_template_param_list() {
-  std::vector<std::string> params;
+std::vector<TemplateParam> Parser::parse_template_param_list() {
+  std::vector<TemplateParam> params;
   while (!check(TokenKind::kGt) && !at_end()) {
-    // 'class T' or 'typename T'
-    if (check(TokenKind::kClass)) advance();
-    else if (check(TokenKind::kIdent) && peek().text == "typename") advance();
-    if (check(TokenKind::kIdent)) {
-      params.push_back(advance().text);
+    TemplateParam p;
+    if (check(TokenKind::kClass)) {
+      // class T  或  class... T
+      advance();
+      if (check(TokenKind::kDotDotDot)) { advance(); p.is_pack = true; }
+      if (check(TokenKind::kIdent)) p.name = advance().text;
+    } else if (check(TokenKind::kIdent) && peek().text == "typename") {
+      // typename T  或  typename... T
+      advance();
+      if (check(TokenKind::kDotDotDot)) { advance(); p.is_pack = true; }
+      if (check(TokenKind::kIdent)) p.name = advance().text;
+    } else if (check(TokenKind::kIdent)) {
+      // 非类型参数：Int N  或  普通裸名（兼容旧风格）
+      std::string first = advance().text;
+      if (check(TokenKind::kIdent)) {
+        // "Int N" 形式
+        p.is_nontype = true;
+        p.nontype_kind = first;
+        p.name = advance().text;
+      } else {
+        // 裸名（旧风格，视为 class T）
+        p.name = first;
+      }
     }
+    if (!p.name.empty()) params.push_back(std::move(p));
     if (!match(TokenKind::kComma)) break;
   }
   return params;
@@ -180,7 +199,7 @@ std::unique_ptr<VarDecl> Parser::parse_var_decl(VarKind kind) {
 }
 
 std::unique_ptr<FunDecl> Parser::parse_fun_decl(
-    const std::vector<std::string>& tmpl_params) {
+    const std::vector<TemplateParam>& tmpl_params) {
   auto decl = std::make_unique<FunDecl>();
   decl->loc = peek().loc;
   decl->template_params = tmpl_params;
@@ -243,6 +262,13 @@ std::vector<Param> Parser::parse_param_list() {
     p.name = expect(TokenKind::kIdent, "parameter name").text;
     expect(TokenKind::kColon, "after parameter name");
     p.type = parse_type_ref();
+    // T... 变参包：parse_type_ref_inner 会将 T... 解析为 PackTypeRef，
+    // 或者类型后直接跟 ... 也支持。两种情况均设 is_pack = true。
+    if (dynamic_cast<PackTypeRef*>(p.type.get())) {
+      p.is_pack = true;
+    } else if (check(TokenKind::kDotDotDot)) {
+      advance(); p.is_pack = true;
+    }
     if (match(TokenKind::kEq)) {
       p.default_val = parse_expr();
     }
@@ -253,7 +279,7 @@ std::vector<Param> Parser::parse_param_list() {
 }
 
 std::unique_ptr<ClassDecl> Parser::parse_class_decl(
-    const std::vector<std::string>& tmpl_params) {
+    const std::vector<TemplateParam>& tmpl_params) {
   auto decl = std::make_unique<ClassDecl>();
   decl->loc = peek().loc;
   decl->template_params = tmpl_params;
@@ -285,7 +311,7 @@ std::unique_ptr<ClassDecl> Parser::parse_class_decl(
 }
 
 std::unique_ptr<InterfaceDecl> Parser::parse_interface_decl(
-    const std::vector<std::string>& tmpl_params) {
+    const std::vector<TemplateParam>& tmpl_params) {
   auto decl = std::make_unique<InterfaceDecl>();
   decl->loc = peek().loc;
   decl->template_params = tmpl_params;
@@ -907,31 +933,29 @@ bool Parser::looks_like_generic_call() const {
 ExprPtr Parser::parse_postfix() {
   auto expr = parse_primary();
 
-  // Handle generic type instantiation: TypeName<T1,T2>(args)
-  // Only when the callee is an uppercase identifier (type naming convention)
-  if (auto* id = dynamic_cast<IdentExpr*>(expr.get())) {
-    if (!id->name.empty() && std::isupper((unsigned char)id->name[0]) &&
-        check(TokenKind::kLt) && looks_like_generic_call()) {
-      SourceLoc gloc = peek().loc;
-      advance();  // consume '<'
-      std::vector<TypeRefPtr> type_args;
-      if (!check(TokenKind::kGt)) {
+  // 处理泛型调用：Ident<T1,T2>(args) 或 func<0>(args)
+  // 大写标识符（类型）和小写标识符（函数，如 get）均支持
+  if (dynamic_cast<IdentExpr*>(expr.get()) &&
+      check(TokenKind::kLt) && looks_like_generic_call()) {
+    SourceLoc gloc = peek().loc;
+    advance();  // consume '<'
+    std::vector<TypeRefPtr> type_args;
+    if (!check(TokenKind::kGt)) {
+      type_args.push_back(parse_type_ref());
+      while (match(TokenKind::kComma))
         type_args.push_back(parse_type_ref());
-        while (match(TokenKind::kComma))
-          type_args.push_back(parse_type_ref());
-      }
-      expect(TokenKind::kGt, "closing '>' in generic call");
-      // Now expect '('
-      if (check(TokenKind::kLParen)) {
-        advance();
-        auto call = std::make_unique<CallExpr>();
-        call->loc = gloc;
-        call->callee = std::move(expr);
-        call->type_args = std::move(type_args);
-        if (!check(TokenKind::kRParen)) call->args = parse_arg_list();
-        expect(TokenKind::kRParen);
-        expr = std::move(call);
-      }
+    }
+    expect(TokenKind::kGt, "closing '>' in generic call");
+    // Now expect '('
+    if (check(TokenKind::kLParen)) {
+      advance();
+      auto call = std::make_unique<CallExpr>();
+      call->loc = gloc;
+      call->callee = std::move(expr);
+      call->type_args = std::move(type_args);
+      if (!check(TokenKind::kRParen)) call->args = parse_arg_list();
+      expect(TokenKind::kRParen);
+      expr = std::move(call);
     }
   }
 
@@ -987,6 +1011,13 @@ ExprPtr Parser::parse_postfix() {
       ue->loc = loc; ue->op = UnaryOp::kPostDec;
       ue->operand = std::move(expr);
       expr = std::move(ue);
+    } else if (check(TokenKind::kDotDotDot)) {
+      // args... — 包展开表达式
+      advance();
+      auto pe = std::make_unique<PackExpansionExpr>();
+      pe->loc = loc;
+      pe->inner = std::move(expr);
+      expr = std::move(pe);
     } else {
       break;
     }
@@ -1118,6 +1149,17 @@ ExprPtr Parser::parse_primary() {
     return parse_lambda();
   }
   if (check(TokenKind::kIdent)) {
+    // sizeof...(T) — 包大小查询
+    if (peek().text == "sizeof" && peek(1).kind == TokenKind::kDotDotDot) {
+      advance();  // consume 'sizeof'
+      advance();  // consume '...'
+      expect(TokenKind::kLParen, "after 'sizeof...'");
+      auto e = std::make_unique<SizeofPackExpr>();
+      e->loc = loc;
+      e->name = expect(TokenKind::kIdent, "pack name in sizeof...").text;
+      expect(TokenKind::kRParen, "after sizeof...(name)");
+      return e;
+    }
     auto e = std::make_unique<IdentExpr>();
     e->loc = loc; e->name = advance().text;
     // Handle generic call: Ident<Type>(args) — detect by checking for <
@@ -1153,6 +1195,16 @@ TypeRefPtr Parser::parse_type_ref() {
 
 TypeRefPtr Parser::parse_type_ref_inner() {
   SourceLoc loc = peek().loc;
+
+  // 允许整数字面量作为非类型模板实参（如 get<0>(t) 中的 0）
+  if (check(TokenKind::kIntLit)) {
+    auto lit = std::make_unique<LitTypeRef>();
+    lit->loc = loc;
+    lit->value = std::to_string(peek().int_val);
+    advance();
+    return lit;
+  }
+
   if (!check(TokenKind::kIdent)) {
     diag_.error(loc, "expected type name", source_line(loc));
     auto t = std::make_unique<SimpleTypeRef>();
@@ -1174,11 +1226,25 @@ TypeRefPtr Parser::parse_type_ref_inner() {
       }
     }
     expect(TokenKind::kGt, "closing '>' in type");
+    // Name<T...> — 泛型类型后跟 ... 表示包展开
+    if (check(TokenKind::kDotDotDot)) {
+      advance();
+      auto pack = std::make_unique<PackTypeRef>();
+      pack->loc = loc; pack->inner = std::move(gen);
+      return pack;
+    }
     return gen;
   }
 
   auto simple = std::make_unique<SimpleTypeRef>();
   simple->loc = loc; simple->name = name;
+  // T... — 简单类型名后跟 ... 表示包展开
+  if (check(TokenKind::kDotDotDot)) {
+    advance();
+    auto pack = std::make_unique<PackTypeRef>();
+    pack->loc = loc; pack->inner = std::move(simple);
+    return pack;
+  }
   return simple;
 }
 

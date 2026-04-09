@@ -36,11 +36,11 @@ class Parser {
   std::unique_ptr<ImportDecl> parse_import();
   std::unique_ptr<VarDecl> parse_var_decl(VarKind kind);
   std::unique_ptr<FunDecl> parse_fun_decl(
-      const std::vector<std::string>& tmpl_params = {});
+      const std::vector<TemplateParam>& tmpl_params = {});
   std::unique_ptr<ClassDecl> parse_class_decl(
-      const std::vector<std::string>& tmpl_params = {});
+      const std::vector<TemplateParam>& tmpl_params = {});
   std::unique_ptr<InterfaceDecl> parse_interface_decl(
-      const std::vector<std::string>& tmpl_params = {});
+      const std::vector<TemplateParam>& tmpl_params = {});
   std::unique_ptr<EnumDecl> parse_enum_decl();
   std::unique_ptr<TemplateDecl> parse_template_decl();
 
@@ -90,7 +90,7 @@ class Parser {
   // ── Helpers ───────────────────────────────────────────────────────────
   std::vector<Param> parse_param_list();
   std::vector<ExprPtr> parse_arg_list();
-  std::vector<std::string> parse_template_param_list();
+  std::vector<TemplateParam> parse_template_param_list();
 
   bool is_var_decl_start() const;
   VarKind current_var_kind() const;

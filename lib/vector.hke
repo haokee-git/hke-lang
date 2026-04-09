@@ -155,8 +155,9 @@ class Vector {
     data_ = tmp
   }
 
-  // Construct element in-place at end (same as pushBack for value types)
-  fun emplaceBack(value: T) {
-    data_.pushBack(value)
+  // 原地构造元素到末尾，完美转发构造参数（变参模板）
+  template<class... Args>
+  fun emplaceBack(args: Args...): Void {
+    data_.emplaceBack(args...)
   }
 }

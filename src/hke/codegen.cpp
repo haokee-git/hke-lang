@@ -23,6 +23,7 @@ static const std::unordered_map<std::string, std::string> kTypeMap = {
   {"String", "std::string"},
   {"Void",   "void"},
   {"Array",  "__hke_Array"},
+  {"Tuple",  "std::tuple"},
 };
 
 // ── Stdlib import → C++ include mapping ───────────────────────────────────
@@ -78,6 +79,15 @@ std::string CodeGen::type_to_cpp(const TypeRef& ref) const {
   if (auto* r = dynamic_cast<const RefTypeRef*>(&ref)) {
     std::string inner = r->inner ? type_to_cpp(*r->inner) : "auto";
     return inner + "&";
+  }
+  if (auto* r = dynamic_cast<const PackTypeRef*>(&ref)) {
+    // T... — 包展开类型（用于变参函数参数类型中）
+    std::string inner = r->inner ? type_to_cpp(*r->inner) : "auto";
+    return inner;  // ... 由 gen_params 根据 is_pack 追加
+  }
+  if (auto* r = dynamic_cast<const LitTypeRef*>(&ref)) {
+    // 整数字面量非类型模板实参，如 get<0> 中的 0
+    return r->value;
   }
   return "auto";
 }
@@ -221,7 +231,22 @@ void CodeGen::emit_preamble_helpers() {
   emit_line("  auto rend() { return d_.rend(); }");
   emit_line("  bool operator==(const __hke_Array& o) const { return d_ == o.d_; }");
   emit_line("  bool operator!=(const __hke_Array& o) const { return d_ != o.d_; }");
+  // 变参 emplaceBack：完美转发构造参数
+  emit_line("  template<typename... Args>");
+  emit_line("  void emplaceBack(Args&&... args) { d_.emplace_back(std::forward<Args>(args)...); }");
   emit_line("};");
+  emit_line("");
+  // Tuple<Types...> 直接映射到 std::tuple<Types...>
+  emit_include("<tuple>");
+  emit_line("template<typename... Types>");
+  emit_line("using Tuple = std::tuple<Types...>;");
+  // makeTuple：变参工厂，完美转发到 std::make_tuple
+  emit_line("template<typename... Types>");
+  emit_line("inline auto makeTuple(Types&&... args) {");
+  emit_line("  return std::make_tuple(std::forward<Types>(args)...);");
+  emit_line("}");
+  // get 通过 using 引入，与 std::get 完全等价
+  emit_line("using std::get;");
 }
 
 // Generate parameter list without default values (used in definitions when
@@ -233,8 +258,12 @@ std::string CodeGen::gen_params_no_defaults(
     if (i > 0) s += ", ";
     const auto& p = params[i];
     std::string type_str = p.type ? type_to_cpp(*p.type) : "auto";
-    if (p.is_ref) type_str += "&";
-    s += type_str + " " + p.name;
+    if (p.is_pack) {
+      s += type_str + "... " + p.name;
+    } else {
+      if (p.is_ref) type_str += "&";
+      s += type_str + " " + p.name;
+    }
     // No default_val — defaults are in the forward declaration
   }
   return s;
@@ -307,12 +336,22 @@ void CodeGen::gen_var_decl(const VarDecl& decl, bool /*in_class*/) {
 }
 
 std::string CodeGen::gen_template_params(
-    const std::vector<std::string>& params) {
+    const std::vector<TemplateParam>& params) {
   if (params.empty()) return "";
   std::string s = "template <";
   for (size_t i = 0; i < params.size(); ++i) {
     if (i > 0) s += ", ";
-    s += "typename " + params[i];
+    const auto& p = params[i];
+    if (p.is_nontype) {
+      // 非类型参数：Int N → int N
+      std::string cpp_kind = type_to_cpp_name(p.nontype_kind);
+      s += cpp_kind + " " + p.name;
+    } else if (p.is_pack) {
+      // 变参类型包：class... T → typename... T
+      s += "typename... " + p.name;
+    } else {
+      s += "typename " + p.name;
+    }
   }
   s += ">\n";
   return s;
@@ -324,12 +363,15 @@ std::string CodeGen::gen_params(const std::vector<Param>& params) {
     if (i > 0) s += ", ";
     const auto& p = params[i];
     std::string type_str = p.type ? type_to_cpp(*p.type) : "auto";
-    if (p.is_ref) type_str += "&";
-    // val = immutable binding enforced by HKE sema, not C++ const.
-    // Adding C++ const prevents calling non-const methods on val params.
-    s += type_str + " " + p.name;
-    if (p.default_val) {
-      s += " = " + gen_expr(*p.default_val);
+    if (p.is_pack) {
+      // T... 变参包：生成 T... name（按值包展开）
+      s += type_str + "... " + p.name;
+    } else {
+      if (p.is_ref) type_str += "&";
+      s += type_str + " " + p.name;
+      if (p.default_val) {
+        s += " = " + gen_expr(*p.default_val);
+      }
     }
   }
   return s;
@@ -905,6 +947,14 @@ std::string CodeGen::gen_expr(const Expr& expr) {
   if (auto* e = dynamic_cast<const LambdaExpr*>(&expr)) {
     return gen_lambda(*e);
   }
+  if (auto* e = dynamic_cast<const PackExpansionExpr*>(&expr)) {
+    // args... — 包展开表达式
+    std::string inner = e->inner ? gen_expr(*e->inner) : "";
+    return inner + "...";
+  }
+  if (auto* e = dynamic_cast<const SizeofPackExpr*>(&expr)) {
+    return "sizeof...(" + e->name + ")";
+  }
   return "/* unknown expr */";
 }
 
@@ -1083,6 +1133,17 @@ std::string CodeGen::gen_call(const CallExpr& expr) {
   bool newline = false;
   if (is_print_call(expr, &newline)) {
     return gen_print_call(expr, newline);
+  }
+
+  // get<N>(tuple) → std::get<N>(tuple)
+  if (auto* id = dynamic_cast<const IdentExpr*>(expr.callee.get())) {
+    if (id->name == "get" && !expr.type_args.empty()) {
+      std::string idx = expr.type_args[0] ? type_to_cpp(*expr.type_args[0]) : "0";
+      std::string arg = (expr.args.size() == 1 && expr.args[0])
+                            ? gen_expr(*expr.args[0])
+                            : "";
+      return "std::get<" + idx + ">(" + arg + ")";
+    }
   }
 
   // Build the args string first

@@ -1,64 +1,13 @@
 // HKE Lang Standard Library — Tuple
-// Maps to: std::tuple<...>
-// Note: HKE Lang does not yet support variadic templates.
-// Common arities are provided below as separate classes.
-
-// 2-element tuple
-template <class A, class B>
-class Tuple2 {
-  public {
-    var first: A
-    var second: B
-  }
-
-  Tuple2() { }
-  Tuple2(first: A, second: B) { }
-}
-
-// 3-element tuple
-template <class A, class B, class C>
-class Tuple3 {
-  public {
-    var first: A
-    var second: B
-    var third: C
-  }
-
-  Tuple3() { }
-  Tuple3(first: A, second: B, third: C) { }
-}
-
-// 4-element tuple
-template <class A, class B, class C, class D>
-class Tuple4 {
-  public {
-    var first: A
-    var second: B
-    var third: C
-    var fourth: D
-  }
-
-  Tuple4() { }
-  Tuple4(first: A, second: B, third: C, fourth: D) { }
-}
-
-// Factory functions
-
-template <class A, class B>
-fun makeTuple(a: A, b: B): Tuple2<A, B> { }
-
-template <class A, class B, class C>
-fun makeTuple(a: A, b: B, c: C): Tuple3<A, B, C> { }
-
-template <class A, class B, class C, class D>
-fun makeTuple(a: A, b: B, c: C, d: D): Tuple4<A, B, C, D> { }
-
-// Tie: assign tuple elements into existing variables (returns Tuple2/3/4 of references)
-template <class A, class B>
-fun tie(var &a: A, var &b: B): Tuple2<A, B> { }
-
-template <class A, class B, class C>
-fun tie(var &a: A, var &b: B, var &c: C): Tuple3<A, B, C> { }
-
-template <class A, class B, class C, class D>
-fun tie(var &a: A, var &b: B, var &c: C, var &d: D): Tuple4<A, B, C, D> { }
+// Tuple<Types...> 由编译器 preamble 直接注入为 std::tuple<Types...>。
+//
+// 用法示例：
+//   val t = makeTuple(1, "hello", 3.14)   // make_tuple via preamble
+//   val x = get<0>(t)                      // std::get<0> via preamble
+//   val s = get<1>(t)
+//
+// makeTuple  → 编译器 preamble 注入：using std::make_tuple
+// get<N>(t)  → 编译器 gen_call 特殊处理：std::get<N>(t)
+// Tuple<T...>→ 编译器 preamble 注入：template<typename... Types> using Tuple = std::tuple<Types...>
+//
+// 本文件为文档占位，不生成任何 C++ 代码。

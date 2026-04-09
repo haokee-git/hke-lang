@@ -120,6 +120,7 @@ const char* token_kind_name(TokenKind k) {
     case TokenKind::kRShiftEq:    return "'>>='";
     case TokenKind::kArrow:       return "'->'";
     case TokenKind::kDot:         return "'.'";
+    case TokenKind::kDotDotDot:   return "'...'";
     case TokenKind::kColon:       return "':'";
     case TokenKind::kColonColon:  return "'::'";
     case TokenKind::kSemicolon:   return "';'";
@@ -494,7 +495,12 @@ Token Lexer::lex_operator(SourceLoc start) {
       }
       if (match('=')) return Token(TokenKind::kGtEq, start, ">=");
       return Token(TokenKind::kGt, start, ">");
-    case '.': return Token(TokenKind::kDot,       start, ".");
+    case '.':
+      if (peek(0) == '.' && peek(1) == '.') {
+        advance(); advance();
+        return Token(TokenKind::kDotDotDot, start, "...");
+      }
+      return Token(TokenKind::kDot, start, ".");
     case ':':
       if (match(':')) return Token(TokenKind::kColonColon, start, "::");
       return Token(TokenKind::kColon, start, ":");

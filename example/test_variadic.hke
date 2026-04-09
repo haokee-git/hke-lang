@@ -1,0 +1,36 @@
+// 测试：变参模板 + Tuple + emplaceBack
+
+import tuple
+import vector
+
+fun main(): Void {
+  // ── 1. Tuple 基本用法 ───────────────────────────────────────────────────
+
+  // 2-元素 tuple
+  val t2 = makeTuple(42, "hello")
+  val n = get<0>(t2)
+  val s = get<1>(t2)
+  println(n)
+  println(s)
+
+  // 3-元素 tuple
+  val t3 = makeTuple(1, true, 3.14)
+  println(get<0>(t3))
+  println(get<1>(t3))
+  println(get<2>(t3))
+
+  // Tuple 类型显式标注
+  val t: Tuple<Int, String> = makeTuple(100, "world")
+  println(get<0>(t))
+  println(get<1>(t))
+
+  // ── 2. Vector emplaceBack（变参原地构造）────────────────────────────────
+  var v: Vector<Int>
+  v.emplaceBack(10)
+  v.emplaceBack(20)
+  v.emplaceBack(30)
+  println(v[0])
+  println(v[1])
+  println(v[2])
+  println(v.size())
+}

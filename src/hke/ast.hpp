@@ -18,6 +18,15 @@ using StmtPtr = std::unique_ptr<Stmt>;
 using ExprPtr = std::unique_ptr<Expr>;
 using TypeRefPtr = std::unique_ptr<TypeRef>;
 
+// ── Template parameters ────────────────────────────────────────────────────
+
+struct TemplateParam {
+  std::string name;           // 参数名，如 "T", "N", "Args"
+  bool is_pack = false;       // class... T  (变参包)
+  bool is_nontype = false;    // Int N  (非类型参数)
+  std::string nontype_kind;   // "Int", "Long" 等（仅 is_nontype 时有效）
+};
+
 // ── Type References ────────────────────────────────────────────────────────
 
 struct TypeRef {
@@ -40,6 +49,16 @@ struct RefTypeRef : TypeRef {
 
 struct ArrayTypeRef : TypeRef {
   TypeRefPtr element;  // element type
+};
+
+// T... — 包展开类型（用于变参函数参数或返回类型）
+struct PackTypeRef : TypeRef {
+  TypeRefPtr inner;  // T in T...
+};
+
+// 字面量类型参数（用于 get<0> 等非类型模板实参）
+struct LitTypeRef : TypeRef {
+  std::string value;  // "0", "1", etc.
 };
 
 // ── Expressions ────────────────────────────────────────────────────────────
@@ -148,6 +167,16 @@ struct LambdaExpr : Expr {
   std::vector<StmtPtr> body_stmts;
 };
 
+// args... — 表达式包展开（用于变参函数调用实参）
+struct PackExpansionExpr : Expr {
+  ExprPtr inner;  // 被展开的表达式
+};
+
+// sizeof...(T) 或 sizeof...(args) — 包大小查询
+struct SizeofPackExpr : Expr {
+  std::string name;  // T 或 args
+};
+
 // ── Variable mutability ────────────────────────────────────────────────────
 
 enum class VarKind { kVal, kVar, kConst };
@@ -183,6 +212,7 @@ struct Param {
   SourceLoc loc;
   VarKind kind = VarKind::kVal;  // default val
   bool is_ref = false;            // & modifier
+  bool is_pack = false;           // T... 变参包展开参数
   std::string name;
   TypeRefPtr type;
   ExprPtr default_val;  // optional default
@@ -190,7 +220,7 @@ struct Param {
 
 struct FunDecl : Decl {
   std::string name;
-  std::vector<std::string> template_params;  // from outer template<>
+  std::vector<TemplateParam> template_params;  // from outer template<>
   std::vector<Param> params;
   TypeRefPtr return_type;  // null = void/inferred
   std::vector<StmtPtr> body;
@@ -212,7 +242,7 @@ struct ClassMember {
 
 struct ClassDecl : Decl {
   std::string name;
-  std::vector<std::string> template_params;
+  std::vector<TemplateParam> template_params;
   std::vector<std::string> bases;    // extends A, B
   std::vector<std::string> ifaces;   // impl I1, I2
   std::vector<ClassMember> members;
@@ -220,7 +250,7 @@ struct ClassDecl : Decl {
 
 struct InterfaceDecl : Decl {
   std::string name;
-  std::vector<std::string> template_params;
+  std::vector<TemplateParam> template_params;
   std::vector<ClassMember> members;
 };
 
@@ -236,7 +266,7 @@ struct EnumDecl : Decl {
 
 // template<class T, class U> wrapping another top-level decl
 struct TemplateDecl : Decl {
-  std::vector<std::string> params;  // ["T", "U"]
+  std::vector<TemplateParam> params;
   DeclPtr inner;  // FunDecl or ClassDecl
 };
 

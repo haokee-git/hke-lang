@@ -59,9 +59,16 @@ void Sema::init_builtins() {
     Symbol sym; sym.name = name; sym.type = ret; sym.is_function = true;
     global_scope_->define(name, sym);
   };
-  def_fn("print",   void_t);
-  def_fn("println", void_t);
-  def_fn("sort",    void_t);
+  def_fn("print",     void_t);
+  def_fn("println",   void_t);
+  def_fn("sort",      void_t);
+  // preamble 注入的变参模板函数（param_count=-1 = 变参，跳过数量检查）
+  Symbol get_sym; get_sym.name = "get"; get_sym.is_function = true;
+  get_sym.type = void_t; get_sym.param_count = -1;
+  global_scope_->define("get", get_sym);
+  Symbol mt_sym; mt_sym.name = "makeTuple"; mt_sym.is_function = true;
+  mt_sym.type = void_t; mt_sym.param_count = -1;
+  global_scope_->define("makeTuple", mt_sym);
 }
 
 TypePtr Sema::builtin(const std::string& name) const {
@@ -200,7 +207,7 @@ void Sema::register_lib_symbols(const std::string& fpath) {
         Symbol sym;
         sym.name = fd->name; sym.is_function = true;
         sym.type = builtin("Void"); sym.decl_loc = fd->loc;
-        sym.param_count = (int)fd->params.size();
+        { bool vp = false; for (auto& p : fd->params) if (p.is_pack) { vp=true; break; } sym.param_count = vp ? -1 : (int)fd->params.size(); }
         global_scope_->define(fd->name, sym);
       }
     } else if (auto* cd = dynamic_cast<ClassDecl*>(decl.get())) {
@@ -246,7 +253,7 @@ void Sema::register_lib_symbols(const std::string& fpath) {
             Symbol sym;
             sym.name = tfd->name; sym.is_function = true;
             sym.type = builtin("Void"); sym.decl_loc = tfd->loc;
-            sym.param_count = (int)tfd->params.size();
+            { bool vp = false; for (auto& p : tfd->params) if (p.is_pack) { vp=true; break; } sym.param_count = vp ? -1 : (int)tfd->params.size(); }
             global_scope_->define(tfd->name, sym);
           }
         }
@@ -755,16 +762,19 @@ TypePtr Sema::analyze_call(CallExpr& expr) {
   }
 
   // 函数调用实参数量检查（仅对直接调用 IdentExpr 生效，best-effort）
-  if (auto* id = dynamic_cast<const IdentExpr*>(expr.callee.get())) {
-    auto* sym = current_scope_->lookup(id->name);
-    if (sym && sym->is_function && sym->param_count >= 0) {
-      int expected = sym->param_count;
-      int actual   = (int)expr.args.size();
-      if (actual != expected) {
-        diag_.warning(expr.loc,
-                      "function '" + id->name + "' expects " +
-                          std::to_string(expected) + " argument(s) but " +
-                          std::to_string(actual) + " provided");
+  // 泛型调用（带 type_args）跳过检查，避免对 get<N>、makeTuple 等误报
+  if (expr.type_args.empty()) {
+    if (auto* id = dynamic_cast<const IdentExpr*>(expr.callee.get())) {
+      auto* sym = current_scope_->lookup(id->name);
+      if (sym && sym->is_function && sym->param_count >= 0) {
+        int expected = sym->param_count;
+        int actual   = (int)expr.args.size();
+        if (actual != expected) {
+          diag_.warning(expr.loc,
+                        "function '" + id->name + "' expects " +
+                            std::to_string(expected) + " argument(s) but " +
+                            std::to_string(actual) + " provided");
+        }
       }
     }
   }
