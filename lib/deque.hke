@@ -88,7 +88,7 @@ class Deque {
     return size_
   }
 
-  fun isEmpty(): Bool {
+  fun empty(): Bool {
     return size_ == 0
   }
 

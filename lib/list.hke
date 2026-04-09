@@ -1,21 +1,12 @@
 // HKE Lang Standard Library — List<T>
 // Doubly-linked list backed by an array-based node pool.
+// Interface matches std::list (camelCase method names).
 //
-// Internal representation:
-//   vals_[i], prev_[i], next_[i] — parallel arrays forming the node pool
-//   free_head_                   — index of first free node (-1 = none)
-//   head_                        — index of list head node  (-1 = empty)
-//   tail_                        — index of list tail node  (-1 = empty)
-//   size_                        — number of live elements
-//
-// Node indices use -1 as the null sentinel throughout.
-//
-// Manual traversal (range-for is not supported on List<T>):
+// Node-index traversal (range-for not supported on List<T>):
 //
 //   var node = list.headNode()
 //   while (node != -1) {
 //     val x = list.nodeValue(node)
-//     // ... use x ...
 //     node = list.nextNode(node)
 //   }
 
@@ -27,15 +18,13 @@ class List {
     var vals_: Array<T>   // node values
     var prev_: Array<Int> // previous-node indices (-1 = none)
     var next_: Array<Int> // next-node indices     (-1 = none)
-    var free_head_: Int   // head of the free list (-1 = none)
-    var head_: Int        // index of first live node (-1 = empty)
-    var tail_: Int        // index of last  live node (-1 = empty)
+    var free_head_: Int   // head of free-list (-1 = none)
+    var head_: Int        // first live node   (-1 = empty)
+    var tail_: Int        // last live node    (-1 = empty)
     var size_: Int        // number of live elements
   }
 
-  // ---------------------------------------------------------------------------
-  // Constructors
-  // ---------------------------------------------------------------------------
+  // ── Constructors ──────────────────────────────────────────────────────────
 
   // Default constructor — empty list
   List() {
@@ -45,30 +34,19 @@ class List {
     size_ = 0
   }
 
-  // Construct with initial size, value-initialised elements
-  List(size: Int) {
+  // Construct with n copies of value
+  List(n: Int, value: T) {
     free_head_ = -1
     head_ = -1
     tail_ = -1
     size_ = 0
-    for (var i = 0; i < size; i++) {
-      pushBack(T())
-    }
-  }
-
-  // Construct with initial size and fill value
-  List(size: Int, value: T) {
-    free_head_ = -1
-    head_ = -1
-    tail_ = -1
-    size_ = 0
-    for (var i = 0; i < size; i++) {
+    for (var i = 0; i < n; i++) {
       pushBack(value)
     }
   }
 
   // Copy constructor
-  List(other: List<T>) {
+  List(var &other: List<T>) {
     free_head_ = -1
     head_ = -1
     tail_ = -1
@@ -80,12 +58,9 @@ class List {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Private helpers
-  // ---------------------------------------------------------------------------
+  // ── Private helpers ───────────────────────────────────────────────────────
 
-  // Allocate a node index for value, reusing a free-list slot when available.
-  // Returns the index of the newly allocated node.
+  // Allocate a node, reusing a free slot when available.
   private fun allocNode_(value: T): Int {
     var idx: Int
     if (free_head_ != -1) {
@@ -109,28 +84,41 @@ class List {
     free_head_ = idx
   }
 
-  // ---------------------------------------------------------------------------
-  // Capacity
-  // ---------------------------------------------------------------------------
+  // Unlink node idx from the live list (does not free the slot).
+  private fun unlink_(idx: Int) {
+    val p = prev_[idx]
+    val n = next_[idx]
+    if (p != -1) {
+      next_[p] = n
+    } else {
+      head_ = n
+    }
+    if (n != -1) {
+      prev_[n] = p
+    } else {
+      tail_ = p
+    }
+    size_--
+  }
 
-  // Number of elements currently in the list
+  // ── Capacity ──────────────────────────────────────────────────────────────
+
+  // Number of elements
   fun size(): Int {
     return size_
   }
 
-  // Returns true when the list is empty
-  fun isEmpty(): Bool {
+  // Returns true if the list is empty
+  fun empty(): Bool {
     return size_ == 0
   }
 
-  // ---------------------------------------------------------------------------
-  // Element access
-  // ---------------------------------------------------------------------------
+  // ── Element access ────────────────────────────────────────────────────────
 
   // Reference to the first element (throws if empty)
   fun front(): &T {
     if (head_ == -1) {
-      throw RuntimeException("List::front() called on empty list")
+      throw RuntimeException("List::front() on empty list")
     }
     return vals_[head_]
   }
@@ -138,14 +126,12 @@ class List {
   // Reference to the last element (throws if empty)
   fun back(): &T {
     if (tail_ == -1) {
-      throw RuntimeException("List::back() called on empty list")
+      throw RuntimeException("List::back() on empty list")
     }
     return vals_[tail_]
   }
 
-  // ---------------------------------------------------------------------------
-  // Modifiers
-  // ---------------------------------------------------------------------------
+  // ── Modifiers ─────────────────────────────────────────────────────────────
 
   // Append value to the end
   fun pushBack(value: T) {
@@ -164,7 +150,7 @@ class List {
   // Remove the last element (throws if empty)
   fun popBack() {
     if (tail_ == -1) {
-      throw RuntimeException("List::popBack() called on empty list")
+      throw RuntimeException("List::popBack() on empty list")
     }
     val idx = tail_
     tail_ = prev_[idx]
@@ -194,7 +180,7 @@ class List {
   // Remove the first element (throws if empty)
   fun popFront() {
     if (head_ == -1) {
-      throw RuntimeException("List::popFront() called on empty list")
+      throw RuntimeException("List::popFront() on empty list")
     }
     val idx = head_
     head_ = next_[idx]
@@ -207,7 +193,57 @@ class List {
     size_--
   }
 
-  // Remove all elements, recycling every node into the free list
+  // Insert value before node pos; pass -1 to append at end.
+  // Returns the node index of the newly inserted element.
+  fun insertBefore(pos: Int, value: T): Int {
+    val idx = allocNode_(value)
+    if (pos == -1) {
+      if (tail_ == -1) {
+        head_ = idx
+        tail_ = idx
+      } else {
+        prev_[idx] = tail_
+        next_[tail_] = idx
+        tail_ = idx
+      }
+    } else {
+      val p = prev_[pos]
+      prev_[idx] = p
+      next_[idx] = pos
+      prev_[pos] = idx
+      if (p != -1) {
+        next_[p] = idx
+      } else {
+        head_ = idx
+      }
+    }
+    size_++
+    return idx
+  }
+
+  // Erase node pos; returns the node index of the next element (or -1 if pos was the tail).
+  fun eraseNode(pos: Int): Int {
+    val nxt = next_[pos]
+    unlink_(pos)
+    freeNode_(pos)
+    return nxt
+  }
+
+  // Remove ALL elements equal to value (std::list::remove behaviour).
+  // Requires operator== to be defined for T.
+  fun remove(value: T) {
+    var node = head_
+    while (node != -1) {
+      val nxt = next_[node]
+      if (vals_[node] == value) {
+        unlink_(node)
+        freeNode_(node)
+      }
+      node = nxt
+    }
+  }
+
+  // Remove all elements
   fun clear() {
     var node = head_
     while (node != -1) {
@@ -220,68 +256,117 @@ class List {
     size_ = 0
   }
 
-  // Remove the first element whose value compares equal to value.
-  // Requires operator== to be defined for T.
-  fun remove(value: T) {
+  // ── List-specific operations ───────────────────────────────────────────────
+
+  // Reverse the order of elements in-place.
+  fun reverse() {
     var node = head_
     while (node != -1) {
-      if (vals_[node] == value) {
-        val p = prev_[node]
-        val n = next_[node]
-        if (p != -1) {
-          next_[p] = n
-        } else {
-          head_ = n
-        }
-        if (n != -1) {
-          prev_[n] = p
-        } else {
-          tail_ = p
-        }
-        freeNode_(node)
-        size_--
-        return
+      val nxt = next_[node]
+      next_[node] = prev_[node]
+      prev_[node] = nxt
+      node = nxt
+    }
+    val tmp = head_
+    head_ = tail_
+    tail_ = tmp
+  }
+
+  // Sort elements in ascending order (insertion sort).
+  // Requires operator< to be defined for T.
+  fun sort() {
+    if (size_ <= 1) { return }
+    // Collect values, sort, then write back.
+    var tmp: Array<T>
+    var node = head_
+    while (node != -1) {
+      tmp.pushBack(vals_[node])
+      node = next_[node]
+    }
+    var i = 1
+    while (i < tmp.size()) {
+      val key = tmp[i]
+      var j = i - 1
+      while (j >= 0 && key < tmp[j]) {
+        tmp[j + 1] = tmp[j]
+        j--
       }
+      tmp[j + 1] = key
+      i++
+    }
+    node = head_
+    i = 0
+    while (node != -1) {
+      vals_[node] = tmp[i]
+      i++
       node = next_[node]
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Node-index traversal API
-  //
-  // Use these when you need to iterate over the list, since range-for is not
-  // yet supported on List<T>.
-  //
-  // Example:
-  //   var node = list.headNode()
-  //   while (node != -1) {
-  //     val x = list.nodeValue(node)
-  //     node = list.nextNode(node)
-  //   }
-  // ---------------------------------------------------------------------------
+  // Remove consecutive duplicate elements (sort() first for full dedup).
+  // Requires operator== to be defined for T.
+  fun unique() {
+    var node = head_
+    while (node != -1 && next_[node] != -1) {
+      val nxt = next_[node]
+      if (vals_[node] == vals_[nxt]) {
+        eraseNode(nxt)
+      } else {
+        node = nxt
+      }
+    }
+  }
+
+  // Merge other (sorted) list into this (sorted) list.
+  // After the call, other is empty. Requires operator< for T.
+  fun merge(var &other: List<T>) {
+    if (other.empty()) { return }
+    var a = head_
+    var b = other.headNode()
+    while (a != -1 && b != -1) {
+      val bval = other.nodeValue(b)
+      if (bval < vals_[a]) {
+        val bnxt = other.nextNode(b)
+        insertBefore(a, bval)
+        b = bnxt
+      } else {
+        a = next_[a]
+      }
+    }
+    while (b != -1) {
+      val bnxt = other.nextNode(b)
+      pushBack(other.nodeValue(b))
+      b = bnxt
+    }
+    other.clear()
+  }
+
+  // Move all elements from other to before node pos (pass -1 to splice at end).
+  // After the call, other is empty.
+  fun splice(pos: Int, var &other: List<T>) {
+    var node = other.headNode()
+    while (node != -1) {
+      val nxt = other.nextNode(node)
+      insertBefore(pos, other.nodeValue(node))
+      node = nxt
+    }
+    other.clear()
+  }
+
+  // ── Node-index traversal API ──────────────────────────────────────────────
 
   // Index of the first node, or -1 if the list is empty
-  fun headNode(): Int {
-    return head_
-  }
+  fun headNode(): Int { return head_ }
 
   // Index of the last node, or -1 if the list is empty
-  fun tailNode(): Int {
-    return tail_
-  }
+  fun tailNode(): Int { return tail_ }
 
   // Index of the node after idx, or -1 if idx is the last node
-  fun nextNode(idx: Int): Int {
-    return next_[idx]
-  }
+  fun nextNode(idx: Int): Int { return next_[idx] }
 
   // Index of the node before idx, or -1 if idx is the first node
-  fun prevNode(idx: Int): Int {
-    return prev_[idx]
-  }
+  fun prevNode(idx: Int): Int { return prev_[idx] }
 
   // Reference to the value stored at node idx
-  fun nodeValue(idx: Int): &T {
-    return vals_[idx]
-  }
+  fun nodeValue(idx: Int): &T { return vals_[idx] }
 }

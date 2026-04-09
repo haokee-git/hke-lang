@@ -141,7 +141,7 @@ class UnorderedSet {
   }
 
   // Returns true if the set is empty.
-  fun isEmpty(): Bool {
+  fun empty(): Bool {
     return size_ == 0
   }
 
@@ -356,7 +356,7 @@ class UnorderedMultiset {
   }
 
   // Returns true if the multiset is empty.
-  fun isEmpty(): Bool {
+  fun empty(): Bool {
     return size_ == 0
   }
 

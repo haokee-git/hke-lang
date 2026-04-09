@@ -69,13 +69,8 @@ class Vector {
   }
 
   // Returns true if the vector contains no elements
-  fun isEmpty(): Bool {
-    return data_.isEmpty()
-  }
-
-  // Returns true if the vector contains no elements (alias for isEmpty)
   fun empty(): Bool {
-    return data_.isEmpty()
+    return data_.empty()
   }
 
   // Remove all elements

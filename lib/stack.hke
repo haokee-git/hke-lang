@@ -14,14 +14,14 @@ class Stack {
   }
 
   fun pop() {
-    if (data_.isEmpty()) {
+    if (data_.empty()) {
       throw RuntimeException("Stack::pop: stack is empty")
     }
     data_.popBack()
   }
 
   fun top(): &T {
-    if (data_.isEmpty()) {
+    if (data_.empty()) {
       throw RuntimeException("Stack::top: stack is empty")
     }
     return data_.back()
@@ -31,8 +31,8 @@ class Stack {
     return data_.size()
   }
 
-  fun isEmpty(): Bool {
-    return data_.isEmpty()
+  fun empty(): Bool {
+    return data_.empty()
   }
 
   fun clear() {

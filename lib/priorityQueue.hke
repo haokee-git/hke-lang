@@ -53,7 +53,7 @@ class PriorityQueue {
   }
 
   fun pop() {
-    if (data_.isEmpty()) {
+    if (data_.empty()) {
       throw RuntimeException("PriorityQueue::pop: queue is empty")
     }
     val last = data_.size() - 1
@@ -61,13 +61,13 @@ class PriorityQueue {
     data_[0] = data_[last]
     data_[last] = tmp
     data_.popBack()
-    if (!data_.isEmpty()) {
+    if (!data_.empty()) {
       siftDown(0)
     }
   }
 
   fun top(): &T {
-    if (data_.isEmpty()) {
+    if (data_.empty()) {
       throw RuntimeException("PriorityQueue::top: queue is empty")
     }
     return data_.front()
@@ -77,8 +77,8 @@ class PriorityQueue {
     return data_.size()
   }
 
-  fun isEmpty(): Bool {
-    return data_.isEmpty()
+  fun empty(): Bool {
+    return data_.empty()
   }
 
   fun clear() {

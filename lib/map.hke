@@ -194,8 +194,8 @@ class Map {
   }
 
   // Returns true if the map contains no elements.
-  fun isEmpty(): Bool {
-    return keys_.isEmpty()
+  fun empty(): Bool {
+    return keys_.empty()
   }
 
   // Remove all elements.
@@ -373,8 +373,8 @@ class MultiMap {
   }
 
   // Returns true if the multimap contains no elements.
-  fun isEmpty(): Bool {
-    return keys_.isEmpty()
+  fun empty(): Bool {
+    return keys_.empty()
   }
 
   // Remove all elements.

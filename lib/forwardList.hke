@@ -101,7 +101,7 @@ class ForwardList {
   fun size(): Int { return size_ }
 
   // Returns true if the list contains no elements
-  fun isEmpty(): Bool { return size_ == 0 }
+  fun empty(): Bool { return size_ == 0 }
 
   // Remove all elements
   fun clear() {
@@ -112,23 +112,24 @@ class ForwardList {
     next_.clear()
   }
 
-  // Remove first occurrence of value (equality via !(a<b) && !(b<a))
+  // Remove ALL occurrences of value (std::forward_list::remove behaviour).
   fun remove(value: T) {
     var prev = -1
     var curr = head_
     while (curr != -1) {
+      val nxt = next_[curr]
       if (!(vals_[curr] < value) && !(value < vals_[curr])) {
         if (prev == -1) {
-          head_ = next_[curr]
+          head_ = nxt
         } else {
-          next_[prev] = next_[curr]
+          next_[prev] = nxt
         }
         freeNode(curr)
         size_ = size_ - 1
-        return
+      } else {
+        prev = curr
       }
-      prev = curr
-      curr = next_[curr]
+      curr = nxt
     }
   }
 

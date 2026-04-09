@@ -1,0 +1,119 @@
+// 测试：List<T> — 完整接口验证
+import list
+
+fun main(): Void {
+  // ── 基本构造与 empty/size ────────────────────────────────────────────────
+  var l: List<Int>
+  println(l.empty())      // true
+  println(l.size())       // 0
+
+  // ── pushBack / pushFront ─────────────────────────────────────────────────
+  l.pushBack(2)
+  l.pushFront(1)
+  l.pushBack(3)
+  println(l.size())       // 3
+  println(l.front())      // 1
+  println(l.back())       // 3
+
+  // ── 节点遍历 ─────────────────────────────────────────────────────────────
+  var node = l.headNode()
+  while (node != -1) {
+    println(l.nodeValue(node))   // 1 2 3
+    node = l.nextNode(node)
+  }
+
+  // ── popBack / popFront ───────────────────────────────────────────────────
+  l.popBack()
+  l.popFront()
+  println(l.front())      // 2
+  println(l.size())       // 1
+
+  // ── insertBefore / eraseNode ─────────────────────────────────────────────
+  var l2: List<Int>
+  l2.pushBack(10)
+  l2.pushBack(30)
+  val h = l2.headNode()
+  val nxt = l2.nextNode(h)
+  l2.insertBefore(nxt, 20)   // 10 20 30
+  node = l2.headNode()
+  while (node != -1) {
+    println(l2.nodeValue(node))  // 10 20 30
+    node = l2.nextNode(node)
+  }
+  l2.eraseNode(l2.nextNode(l2.headNode()))  // remove 20 → 10 30
+  println(l2.size())      // 2
+  println(l2.front())     // 10
+  println(l2.back())      // 30
+
+  // ── remove（删除所有匹配） ─────────────────────────────────────────────
+  var l3: List<Int>
+  l3.pushBack(5)
+  l3.pushBack(3)
+  l3.pushBack(5)
+  l3.pushBack(7)
+  l3.pushBack(5)
+  l3.remove(5)
+  println(l3.size())      // 2
+  node = l3.headNode()
+  while (node != -1) {
+    println(l3.nodeValue(node))  // 3 7
+    node = l3.nextNode(node)
+  }
+
+  // ── reverse ──────────────────────────────────────────────────────────────
+  var l4: List<Int>
+  l4.pushBack(1)
+  l4.pushBack(2)
+  l4.pushBack(3)
+  l4.reverse()
+  node = l4.headNode()
+  while (node != -1) {
+    println(l4.nodeValue(node))  // 3 2 1
+    node = l4.nextNode(node)
+  }
+
+  // ── sort ─────────────────────────────────────────────────────────────────
+  var l5: List<Int>
+  l5.pushBack(4)
+  l5.pushBack(1)
+  l5.pushBack(3)
+  l5.pushBack(2)
+  l5.sort()
+  node = l5.headNode()
+  while (node != -1) {
+    println(l5.nodeValue(node))  // 1 2 3 4
+    node = l5.nextNode(node)
+  }
+
+  // ── unique ────────────────────────────────────────────────────────────────
+  var l6: List<Int>
+  l6.pushBack(1)
+  l6.pushBack(1)
+  l6.pushBack(2)
+  l6.pushBack(3)
+  l6.pushBack(3)
+  l6.unique()
+  node = l6.headNode()
+  while (node != -1) {
+    println(l6.nodeValue(node))  // 1 2 3
+    node = l6.nextNode(node)
+  }
+
+  // ── splice ────────────────────────────────────────────────────────────────
+  var la: List<Int>
+  var lb: List<Int>
+  la.pushBack(1)
+  la.pushBack(4)
+  lb.pushBack(2)
+  lb.pushBack(3)
+  val pos = la.nextNode(la.headNode())  // before 4
+  la.splice(pos, lb)
+  println(lb.empty())     // true (lb cleared)
+  node = la.headNode()
+  while (node != -1) {
+    println(la.nodeValue(node))  // 1 2 3 4
+    node = la.nextNode(node)
+  }
+
+  println("done")
+}

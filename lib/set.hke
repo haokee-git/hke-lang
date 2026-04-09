@@ -122,8 +122,8 @@ class Set {
   }
 
   // Returns true if the set is empty.
-  fun isEmpty(): Bool {
-    return data_.isEmpty()
+  fun empty(): Bool {
+    return data_.empty()
   }
 
   // Remove all elements.
@@ -288,8 +288,8 @@ class MultiSet {
   }
 
   // Returns true if the multiset is empty.
-  fun isEmpty(): Bool {
-    return data_.isEmpty()
+  fun empty(): Bool {
+    return data_.empty()
   }
 
   // Remove all elements.

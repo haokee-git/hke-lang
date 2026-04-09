@@ -51,7 +51,7 @@ class Char {
 class String {
   // Maps to: std::string
   fun length(): Int { }
-  fun isEmpty(): Bool { }
+  fun empty(): Bool { }
   fun contains(s: String): Bool { }
   fun startsWith(prefix: String): Bool { }
   fun endsWith(suffix: String): Bool { }
