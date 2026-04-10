@@ -59,16 +59,55 @@ void Sema::init_builtins() {
     Symbol sym; sym.name = name; sym.type = ret; sym.is_function = true;
     global_scope_->define(name, sym);
   };
-  def_fn("print",     void_t);
-  def_fn("println",   void_t);
   def_fn("sort",      void_t);
-  // preamble 注入的变参模板函数（param_count=-1 = 变参，跳过数量检查）
-  Symbol get_sym; get_sym.name = "get"; get_sym.is_function = true;
-  get_sym.type = void_t; get_sym.param_count = -1;
-  global_scope_->define("get", get_sym);
-  Symbol mt_sym; mt_sym.name = "makeTuple"; mt_sym.is_function = true;
-  mt_sym.type = void_t; mt_sym.param_count = -1;
-  global_scope_->define("makeTuple", mt_sym);
+
+  // 变参/内置函数（param_count=-1 跳过实参数量检查）
+  auto def_variadic = [&](const std::string& name, TypePtr ret) {
+    Symbol sym; sym.name = name; sym.is_function = true;
+    sym.type = ret; sym.param_count = -1;
+    global_scope_->define(name, sym);
+  };
+
+  // IO 函数（来自 lib/io.hke prelude，sema 层面注册以避免 undefined 警告）
+  def_variadic("print",    void_t);
+  def_variadic("println",  void_t);
+  def_variadic("eprint",   void_t);
+  def_variadic("eprintln", void_t);
+  def_variadic("readLine", str_t);
+
+  // toString：编译器内置，codegen 拦截为 __hke::tostr
+  def_variadic("toString", str_t);
+
+  // IO 底层原语：codegen 拦截为 __hke:: 命名空间函数
+  def_variadic("__hke_stdout_fp", builtin("Long"));
+  def_variadic("__hke_stderr_fp", builtin("Long"));
+  def_variadic("__hke_fopen",     builtin("Long"));
+  def_variadic("__hke_fwrite",       void_t);
+  def_variadic("__hke_fflush",       void_t);
+  def_variadic("__hke_fclose",       void_t);
+  def_variadic("__hke_set_buf_size", void_t);
+
+  // preamble 注入的变参模板函数
+  def_variadic("get",       void_t);
+  def_variadic("makeTuple", void_t);
+
+  // io.hke prelude 类型和全局变量（直接注册，确保不依赖 register_lib_symbols 的成功）
+  auto def_class = [&](const std::string& name) {
+    auto t = std::make_shared<TypeInfo>();
+    t->kind = TypeKind::kClass; t->name = name;
+    builtin_types_[name] = t;
+    Symbol sym; sym.name = name; sym.type = t; sym.is_type = true;
+    global_scope_->define(name, sym);
+  };
+  def_class("OStream");
+  def_class("OMode");
+
+  auto def_global = [&](const std::string& name, const std::string& type_name) {
+    Symbol sym; sym.name = name; sym.type = builtin(type_name);
+    global_scope_->define(name, sym);
+  };
+  def_global("stdout", "OStream");
+  def_global("stderr", "OStream");
 }
 
 TypePtr Sema::builtin(const std::string& name) const {
@@ -258,12 +297,34 @@ void Sema::register_lib_symbols(const std::string& fpath) {
           }
         }
       }
+    } else if (auto* vd = dynamic_cast<VarDecl*>(decl.get())) {
+      // 全局变量（如 val stdout: OStream = ...）
+      for (auto& entry : vd->vars) {
+        if (!global_scope_->lookup_local(entry.name)) {
+          Symbol sym;
+          sym.name = entry.name;
+          // 尝试从类型注解中解析类型名
+          if (entry.type) {
+            if (auto* sr = dynamic_cast<const SimpleTypeRef*>(entry.type.get())) {
+              sym.type = builtin(sr->name);
+            } else {
+              sym.type = builtin("auto");
+            }
+          } else {
+            sym.type = builtin("auto");
+          }
+          global_scope_->define(entry.name, sym);
+        }
+      }
     }
   }
 }
 
 void Sema::analyze(Program& prog) {
-  // Pass 0: resolve imports and register lib symbols
+  // Pass 0: 先加载隐式 io.hke prelude，再处理用户显式 import
+  if (!lib_dir_.empty()) {
+    resolve_import({"io"}, false);
+  }
   resolve_imports(prog);
 
   // First pass: register all top-level declarations

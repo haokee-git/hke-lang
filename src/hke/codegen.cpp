@@ -188,15 +188,56 @@ void CodeGen::generate(const Program& prog) {
 void CodeGen::emit_preamble_helpers() {
   emit_include("<vector>");
   emit_include("<stdexcept>");
+  emit_include("<cstdio>");
+  emit_line("");
+  emit_line("// Capture standard FILE handles before undefining their macros");
+  emit_line("static FILE* __hke_real_stdout = stdout;");
+  emit_line("static FILE* __hke_real_stderr = stderr;");
+  emit_line("#ifdef stdout");
+  emit_line("#undef stdout");
+  emit_line("#endif");
+  emit_line("#ifdef stderr");
+  emit_line("#undef stderr");
+  emit_line("#endif");
   emit_line("");
   emit_line("// HKE runtime helpers");
   emit_line("namespace __hke {");
+  // tostr: 任意类型 → std::string
   emit_line("template<typename T>");
   emit_line("static inline std::string tostr(T v) { return std::to_string(v); }");
   emit_line("static inline std::string tostr(std::string v) { return v; }");
   emit_line("static inline std::string tostr(const char* v) { return std::string(v); }");
   emit_line("static inline std::string tostr(bool v) { return v ? \"true\" : \"false\"; }");
+  // IO 原语：由 lib/io.hke 中的 OStream 调用
+  emit_line("inline long long hke_stdout_fp() { return (long long)__hke_real_stdout; }");
+  emit_line("inline long long hke_stderr_fp() { return (long long)__hke_real_stderr; }");
+  emit_line("inline long long hke_fopen(const std::string& path, int flags) {");
+  emit_line("  std::string mode;");
+  emit_line("  if (flags & 1) mode = \"a\"; else mode = \"w\";");
+  emit_line("  if (flags & 2) mode += \"b\";");
+  emit_line("  FILE* f = fopen(path.c_str(), mode.c_str());");
+  emit_line("  return (long long)f;");
+  emit_line("}");
+  emit_line("inline void hke_fwrite(long long fp, const std::string& s) {");
+  emit_line("  if (fp && !s.empty()) fwrite(s.c_str(), 1, s.size(), (FILE*)fp);");
+  emit_line("}");
+  emit_line("inline void hke_fflush(long long fp) { if (fp) fflush((FILE*)fp); }");
+  emit_line("inline void hke_fclose(long long fp) { if (fp) fclose((FILE*)fp); }");
+  emit_line("inline void hke_set_buf_size(long long fp, int n) {");
+  emit_line("  if (!fp) return;");
+  emit_line("  if (n <= 0) setvbuf((FILE*)fp, nullptr, _IONBF, 0);");
+  emit_line("  else        setvbuf((FILE*)fp, nullptr, _IOFBF, (std::size_t)n);");
+  emit_line("}");
   emit_line("} // namespace __hke");
+  // 程序启动时设置 512KB stdout 缓冲区和 4KB stderr 缓冲区（C 运行时保证 exit 时自动 flush）
+  emit_line("namespace {");
+  emit_line("struct __HkeBufInit {");
+  emit_line("  __HkeBufInit() {");
+  emit_line("    setvbuf(__hke_real_stdout, nullptr, _IOFBF, 512UL * 1024UL);");
+  emit_line("    setvbuf(__hke_real_stderr, nullptr, _IOLBF, 4096UL);");
+  emit_line("  }");
+  emit_line("} __hke_buf_init;");
+  emit_line("} // anonymous namespace");
   emit_line("");
   emit_line("// Array<T> — the compiler primitive array type");
   emit_line("template<typename T>");
@@ -304,7 +345,7 @@ void CodeGen::gen_decl(const Decl& decl) {
   }
 }
 
-void CodeGen::gen_var_decl(const VarDecl& decl, bool /*in_class*/) {
+void CodeGen::gen_var_decl(const VarDecl& decl, bool in_class) {
   for (size_t i = 0; i < decl.vars.size(); ++i) {
     const auto& entry = decl.vars[i];
     // Determine the type string (with optional & for references)
@@ -327,9 +368,10 @@ void CodeGen::gen_var_decl(const VarDecl& decl, bool /*in_class*/) {
     emit(ind() + prefix + type_str + " " + entry.name);
     if (entry.init) {
       emit(" = " + gen_expr(*entry.init));
-    } else if (entry.type && !entry.is_ref) {
-      // Default-initialise value types; references must have an initializer
-      emit(" = " + type_to_cpp(*entry.type) + "{}");
+    } else if (!entry.is_ref && !in_class) {
+      // 局部/全局变量无初始化器时：用 {} 零初始化（类字段由构造函数负责初始化，无需默认值）
+      // 注意：不用 "Type{}" 形式，因为 "long long{}" 在 GCC 8 中不是合法表达式
+      emit(" = {}");
     }
     emit_line(";");
   }
@@ -980,67 +1022,9 @@ std::string CodeGen::gen_unary(const UnaryExpr& expr) {
   return operand;
 }
 
-bool CodeGen::is_print_call(const CallExpr& expr, bool* newline) const {
-  auto* ident = dynamic_cast<const IdentExpr*>(expr.callee.get());
-  if (!ident) return false;
-  if (ident->name == "print")   { *newline = false; return true; }
-  if (ident->name == "println") { *newline = true;  return true; }
-  return false;
-}
-
-std::string CodeGen::gen_string_segment_expr(const StringLitExpr& expr) {
-  // Generate a chain of << for cout
-  // Used inside print/println
-  if (expr.segments.empty()) return "\"\"";
-  if (expr.segments.size() == 1 && !expr.segments[0].is_expr) {
-    // Plain string
-    std::string s = "\"";
-    for (char c : expr.segments[0].text) {
-      switch (c) {
-        case '"':  s += "\\\""; break;
-        case '\\': s += "\\\\"; break;
-        case '\n': s += "\\n"; break;
-        case '\r': s += "\\r"; break;
-        case '\t': s += "\\t"; break;
-        default:   s += c; break;
-      }
-    }
-    s += "\"";
-    return s;
-  }
-  // Mixed: return as a chain separated by <<
-  // Return an expression that concatenates all parts
-  std::string chain;
-  bool first = true;
-  for (size_t i = 0; i < expr.segments.size(); ++i) {
-    const auto& seg = expr.segments[i];
-    if (seg.is_expr && seg.text.empty()) continue;  // 跳过空插值
-    if (!first) chain += " << ";
-    first = false;
-    if (!seg.is_expr) {
-      std::string s = "\"";
-      for (char c : seg.text) {
-        switch (c) {
-          case '"':  s += "\\\""; break;
-          case '\\': s += "\\\\"; break;
-          case '\n': s += "\\n"; break;
-          case '\r': s += "\\r"; break;
-          case '\t': s += "\\t"; break;
-          default:   s += c; break;
-        }
-      }
-      s += "\"";
-      chain += s;
-    } else {
-      chain += "(" + seg.text + ")";
-    }
-  }
-  return chain;
-}
-
 std::string CodeGen::gen_string_lit(const StringLitExpr& expr) {
-  // When used as a standalone expression (not in print/println),
-  // build as std::string concatenation
+  // 字符串模板在编译期展开为多段 String 拼接：
+  // "text ${expr} text" → (std::string("text ") + __hke::tostr(expr) + " text")
   if (expr.segments.empty()) return "std::string(\"\")";
   bool all_text = true;
   for (auto& seg : expr.segments) {
@@ -1089,37 +1073,6 @@ std::string CodeGen::gen_string_lit(const StringLitExpr& expr) {
   return s;
 }
 
-std::string CodeGen::gen_print_call(const CallExpr& expr, bool newline) {
-  // Generate std::cout << ... (with or without \n)
-  if (expr.args.empty()) {
-    if (newline) return "std::cout << \"\\n\"";
-    return "/* empty print */";
-  }
-
-  // Special handling: single string literal arg with interpolation
-  if (expr.args.size() == 1) {
-    auto* slit = dynamic_cast<const StringLitExpr*>(expr.args[0].get());
-    if (slit) {
-      std::string chain = "std::cout << " + gen_string_segment_expr(*slit);
-      if (newline) chain += " << \"\\n\"";
-      return chain;
-    }
-  }
-
-  // General case: multiple args
-  std::string chain = "std::cout";
-  for (auto& arg : expr.args) {
-    auto* slit = dynamic_cast<const StringLitExpr*>(arg.get());
-    if (slit) {
-      chain += " << " + gen_string_segment_expr(*slit);
-    } else {
-      chain += " << " + gen_expr(*arg);
-    }
-  }
-  if (newline) chain += " << \"\\n\"";
-  return chain;
-}
-
 bool CodeGen::is_primitive_type_name(const std::string& name) const {
   static const std::unordered_set<std::string> kPrimitives = {
     "Bool", "Byte", "Short", "Int", "UInt",
@@ -1129,10 +1082,30 @@ bool CodeGen::is_primitive_type_name(const std::string& name) const {
 }
 
 std::string CodeGen::gen_call(const CallExpr& expr) {
-  // Check for print/println
-  bool newline = false;
-  if (is_print_call(expr, &newline)) {
-    return gen_print_call(expr, newline);
+  if (auto* id = dynamic_cast<const IdentExpr*>(expr.callee.get())) {
+    const auto& n = id->name;
+
+    // toString(v) → __hke::tostr(v)
+    if (n == "toString" && expr.args.size() == 1 && expr.args[0]) {
+      return "__hke::tostr(" + gen_expr(*expr.args[0]) + ")";
+    }
+
+    // IO 底层原语 → __hke:: 命名空间函数
+    if (n == "__hke_stdout_fp") return "__hke::hke_stdout_fp()";
+    if (n == "__hke_stderr_fp") return "__hke::hke_stderr_fp()";
+    if (n == "__hke_fflush" && !expr.args.empty() && expr.args[0])
+      return "__hke::hke_fflush(" + gen_expr(*expr.args[0]) + ")";
+    if (n == "__hke_fclose" && !expr.args.empty() && expr.args[0])
+      return "__hke::hke_fclose(" + gen_expr(*expr.args[0]) + ")";
+    if (n == "__hke_fwrite" && expr.args.size() == 2 && expr.args[0] && expr.args[1])
+      return "__hke::hke_fwrite(" + gen_expr(*expr.args[0]) + ", " + gen_expr(*expr.args[1]) + ")";
+    if (n == "__hke_fopen" && !expr.args.empty() && expr.args[0]) {
+      std::string flags = (expr.args.size() >= 2 && expr.args[1])
+                              ? gen_expr(*expr.args[1]) : "0";
+      return "__hke::hke_fopen(" + gen_expr(*expr.args[0]) + ", " + flags + ")";
+    }
+    if (n == "__hke_set_buf_size" && expr.args.size() == 2 && expr.args[0] && expr.args[1])
+      return "__hke::hke_set_buf_size(" + gen_expr(*expr.args[0]) + ", " + gen_expr(*expr.args[1]) + ")";
   }
 
   // get<N>(tuple) → std::get<N>(tuple)

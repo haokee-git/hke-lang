@@ -1,22 +1,139 @@
 // HKE Lang Standard Library — I/O
-// print and println are compiler built-ins translated to std::cout.
+// OStream, print/println/eprint/eprintln, stdout/stderr
+//
+// 架构：编译器在 preamble 注入 C 库的 setvbuf 缓冲区（512KB stdout / 4KB stderr），
+//       程序退出时 C 运行时自动 flush。HKE 层只负责调用底层原语。
 
-// Print without newline
-fun print(s: String) { }
+// ── 编译器底层原语（codegen 拦截，映射到 __hke:: 命名空间） ─────────────────
+fun __hke_stdout_fp(): Long { return 0 }
+fun __hke_stderr_fp(): Long { return 0 }
+fun __hke_fopen(path: String, flags: Int): Long { return 0 }
+fun __hke_fwrite(fp: Long, s: String): Void { }
+fun __hke_fflush(fp: Long): Void { }
+fun __hke_fclose(fp: Long): Void { }
+fun __hke_set_buf_size(fp: Long, n: Int): Void { }
 
-// Print with newline
-fun println(s: String) { }
+// ── 打开模式标志（可用 | 组合） ───────────────────────────────────────────────
+class OMode {
+    val Out: Int = 0
+    val Append: Int = 1
+    val Binary: Int = 2
+    val Truncate: Int = 4
+}
 
-// Print only a newline
-fun println() { }
+// ── 输出流（缓冲由 C 运行时管理，程序退出时自动 flush） ──────────────────────
+class OStream {
+    var handle: Long
+    var owned: Bool
 
-// Read a line from stdin
-fun readLine(): String { }
+    // 打开文件，flags 为 OMode 常量的 | 组合，默认为写模式
+    OStream(path: String, flags: Int) {
+        this.handle = __hke_fopen(path, flags)
+        this.owned = true
+    }
 
-// Read a value from stdin
+    // 内部用：包装已有文件句柄（如 stdout/stderr）
+    OStream(fp: Long, owned: Bool) {
+        this.handle = fp
+        this.owned = owned
+    }
+
+    // 写入字符串
+    fun write(s: String): Void {
+        __hke_fwrite(this.handle, s)
+    }
+
+    // 写入字符串并换行
+    fun writeln(s: String): Void {
+        __hke_fwrite(this.handle, s + "\n")
+    }
+
+    // 只写换行
+    fun writeln(): Void {
+        __hke_fwrite(this.handle, "\n")
+    }
+
+    // 立即将 C 库缓冲区内容刷新到 OS
+    fun flush(): Void {
+        __hke_fflush(this.handle)
+    }
+
+    // 关闭流（先 flush；若为 owned 文件则关闭句柄）
+    fun close(): Void {
+        this.flush()
+        if (this.owned) {
+            __hke_fclose(this.handle)
+        }
+    }
+
+    // 设置底层 C 库缓冲区大小（字节；0 = 无缓冲）
+    // 注意：对文件流需在第一次写入前调用
+    fun setBufferSize(n: Int): Void {
+        __hke_set_buf_size(this.handle, n)
+    }
+}
+
+// ── 标准流实例 ────────────────────────────────────────────────────────────────
+val stdout: OStream = OStream(__hke_stdout_fp(), false)
+val stderr: OStream = OStream(__hke_stderr_fp(), false)
+
+// ── print ─────────────────────────────────────────────────────────────────────
+template <class T>
+fun print(v: T): Void {
+    stdout.write(toString(v))
+}
+
+fun print(s: String): Void {
+    stdout.write(s)
+}
+
+template <class T>
+fun print(stream: OStream, v: T): Void {
+    stream.write(toString(v))
+}
+
+fun print(stream: OStream, s: String): Void {
+    stream.write(s)
+}
+
+// ── println ───────────────────────────────────────────────────────────────────
+fun println(): Void {
+    stdout.writeln()
+}
+
+template <class T>
+fun println(v: T): Void {
+    stdout.writeln(toString(v))
+}
+
+fun println(s: String): Void {
+    stdout.writeln(s)
+}
+
+template <class T>
+fun println(stream: OStream, v: T): Void {
+    stream.writeln(toString(v))
+}
+
+fun println(stream: OStream, s: String): Void {
+    stream.writeln(s)
+}
+
+// ── eprint / eprintln ─────────────────────────────────────────────────────────
+fun eprint(s: String): Void {
+    stderr.write(s)
+}
+
+fun eprintln(s: String): Void {
+    stderr.writeln(s)
+}
+
+fun eprintln(): Void {
+    stderr.writeln()
+}
+
+// ── 输入（后续详细实现） ───────────────────────────────────────────────────────
+fun readLine(): String { return "" }
+
 template <class T>
 fun read(): T { }
-
-// Print to stderr
-fun eprint(s: String) { }
-fun eprintln(s: String) { }

@@ -86,7 +86,6 @@ class CodeGen {
   std::string gen_index(const IndexExpr& expr);
   std::string gen_lambda(const LambdaExpr& expr);
   std::string gen_string_lit(const StringLitExpr& expr);
-  std::string gen_string_segment_expr(const StringLitExpr& expr);
 
   // ── Param helpers ──────────────────────────────────────────────────────
   std::string gen_params(const std::vector<Param>& params);
@@ -96,9 +95,8 @@ class CodeGen {
   // Forward declaration helpers
   void emit_fun_forward_decl(const FunDecl& decl);
 
-  // Special built-in function handling
-  bool is_print_call(const CallExpr& expr, bool* newline) const;
-  std::string gen_print_call(const CallExpr& expr, bool newline);
+  // 字符串插值生成（编译期展开）
+  // IO 底层原语和 toString 在 gen_call() 中拦截，不需要单独方法
 
   // Type name → is a HKE primitive scalar
   bool is_primitive_type_name(const std::string& name) const;

@@ -214,8 +214,10 @@ std::string Compiler::transpile(const CompileOptions& opts) {
   }
 
   // Collect inlined C++ from lib/ imports
+  // io.hke 作为隐式 prelude 优先插入（stdout/stderr 全局对象需先定义）
   std::string lib_inline;
   if (!lib_dir_.empty()) {
+    lib_inline = try_compile_lib_import({"io"}, false);
     for (auto& decl : program->decls) {
       if (auto* imp = dynamic_cast<const ImportDecl*>(decl.get())) {
         lib_inline += try_compile_lib_import(imp->path, imp->star);
